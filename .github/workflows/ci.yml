@@ -11,13 +11,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Sin macOS: el código es Python puro y ya se prueba en Linux y Windows; los runners
+        # de macOS de GitHub suelen cancelar el job por falta de capacidad. Lo específico
+        # de Mac (el instalador) se chequea abajo, en Linux.
+        os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.13"]
-        # Un solo job de macOS: los runners arm64 de GitHub suelen no tener capacidad
-        # para dos y el job se cancela sin correr.
-        exclude:
-          - os: macos-latest
-            python: "3.13"
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
@@ -32,6 +30,11 @@ jobs:
         run: |
           python tools/build_notebook.py
           git diff --exit-code notebooks/
+      - name: El instalador de macOS no tiene errores de sintaxis
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          bash -n instalar/instalar_macos.sh
+          shellcheck instalar/instalar_macos.sh
       - name: La extensión .mcpb es válida y se puede armar
         if: matrix.os == 'ubuntu-latest'
         run: npx -y @anthropic-ai/mcpb@2.1.2 pack . /tmp/atc-padel-mcp.mcpb
