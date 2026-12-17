@@ -27,3 +27,6 @@ jobs:
         run: |
           python tools/build_notebook.py
           git diff --exit-code notebooks/
+      - name: La extensión .mcpb es válida y se puede armar
+        if: matrix.os == 'ubuntu-latest'
+        run: npx -y @anthropic-ai/mcpb@2.1.2 pack . /tmp/atc-padel-mcp.mcpb

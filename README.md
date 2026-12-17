@@ -14,45 +14,60 @@ entrar club por club. Hay tres formas de usarlo:
 
 [![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nicolasmaibarra-code/atc-padel-mcp/blob/main/notebooks/atc_padel_colab.ipynb)
 
-## Servidor MCP
+## Instalación en Claude Desktop
 
-### Requisitos
+Tres formas, de la más simple a la más manual. Con una alcanza.
 
-[`uv`](https://docs.astral.sh/uv/getting-started/installation/), que instala Python y las dependencias
-por su cuenta.
+### Opción 1: extensión de un clic (recomendada)
 
-Windows (PowerShell):
+1. Descargá [`atc-padel-mcp.mcpb`](https://github.com/nicolasmaibarra-code/atc-padel-mcp/releases/latest/download/atc-padel-mcp.mcpb).
+2. Hacé doble clic en el archivo. Claude Desktop abre una ventana con los datos de la extensión: tocá **Install**.
+   (También podés arrastrar el archivo a la ventana de Claude Desktop, o ir a
+   *Settings → Extensions → Advanced settings → Install Extension…*.)
+3. Abrí un chat nuevo y probá: *«¿Qué canchas de pádel hay libres mañana a las 19 en zona oeste?»*
+
+Claude Desktop se encarga de Python y las dependencias. La primera consulta puede tardar un poco más
+porque se instala todo en ese momento.
+
+> Este formato de extensión para Python (`server.type: "uv"`) figura como experimental en la
+> especificación de MCPB. Si la instalación falla, usá la opción 2.
+
+### Opción 2: instalador automático
+
+Instala [`uv`](https://docs.astral.sh/uv/) si hace falta, descarga el servidor, lo prueba y lo agrega a la
+configuración de Claude Desktop (guarda una copia de seguridad y no toca nada más).
+
+**Windows**: abrí PowerShell (tecla Windows, escribí *PowerShell*, Enter) y pegá:
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/nicolasmaibarra-code/atc-padel-mcp/main/instalar/instalar_windows.ps1 | iex"
 ```
 
-macOS:
+**macOS**: abrí Terminal (Cmd+Espacio, escribí *Terminal*, Enter) y pegá:
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
+curl -LsSf https://raw.githubusercontent.com/nicolasmaibarra-code/atc-padel-mcp/main/instalar/instalar_macos.sh | bash
 ```
 
-### Claude Desktop
+Después **cerrá Claude Desktop por completo** (en Windows: clic derecho en el ícono de la bandeja → *Quit*;
+en macOS: Cmd+Q) y volvé a abrirlo. En *Settings → Developer* vas a ver `atc-padel` como *running*.
 
-Editá `claude_desktop_config.json` (en Claude Desktop: *Settings → Developer → Edit Config*):
+### Opción 3: manual
 
-- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
-- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+1. Instalá [`uv`](https://docs.astral.sh/uv/getting-started/installation/).
+2. En Claude Desktop: *Settings → Developer → Edit Config*. Se abre
+   `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\`, macOS: `~/Library/Application Support/Claude/`).
+3. Agregá dentro de `"mcpServers"`:
 
 ```json
-{
-  "mcpServers": {
-    "atc-padel": {
-      "command": "uvx",
-      "args": ["--from", "git+https://github.com/nicolasmaibarra-code/atc-padel-mcp", "atc-padel-mcp"]
-    }
-  }
+"atc-padel": {
+  "command": "uvx",
+  "args": ["--from", "git+https://github.com/nicolasmaibarra-code/atc-padel-mcp", "atc-padel-mcp"]
 }
 ```
 
-Reiniciá Claude Desktop. Si Windows no encuentra `uvx`, poné la ruta completa
-(`C:\\Users\\<usuario>\\.local\\bin\\uvx.exe`).
+4. Reiniciá Claude Desktop. Si no aparece, reemplazá `"uvx"` por la ruta completa
+   (Windows: `C:\\Users\\<usuario>\\.local\\bin\\uvx.exe`; macOS: `/Users/<usuario>/.local/bin/uvx`).
 
 ### Claude Code
 
@@ -60,7 +75,14 @@ Reiniciá Claude Desktop. Si Windows no encuentra `uvx`, poné la ruta completa
 claude mcp add atc-padel -- uvx --from git+https://github.com/nicolasmaibarra-code/atc-padel-mcp atc-padel-mcp
 ```
 
-### Herramientas
+### Si algo no anda
+
+- **No aparece la herramienta:** cerrá Claude Desktop del todo (no alcanza con cerrar la ventana) y abrilo de nuevo.
+- **«spawn uvx ENOENT» o «command not found»:** Claude Desktop no encuentra `uv`. Usá el instalador
+  (opción 2), que guarda la ruta completa.
+- **Logs:** archivos `mcp*.log` en `%APPDATA%\Claude\logs` (Windows) o `~/Library/Logs/Claude` (macOS).
+
+## Herramientas
 
 | Herramienta | Para qué |
 |---|---|

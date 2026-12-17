@@ -152,3 +152,14 @@ def test_dataframe():
 def test_api_real():
     r = buscar_turnos("GBA Oeste", "mañana", "19:00", None, 90)
     assert r.clubes_consultados, r.errores
+
+
+def test_versiones_coinciden():
+    import re
+
+    import atc_padel
+
+    raiz = Path(__file__).resolve().parent.parent
+    manifest = json.loads((raiz / "manifest.json").read_text(encoding="utf-8"))
+    pyproject = re.search(r'^version = "([^"]+)"', (raiz / "pyproject.toml").read_text(encoding="utf-8"), re.MULTILINE)
+    assert manifest["version"] == pyproject.group(1) == atc_padel.__version__

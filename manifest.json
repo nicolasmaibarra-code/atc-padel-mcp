@@ -1,0 +1,56 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/dist/mcpb-manifest-v0.4.schema.json",
+  "manifest_version": "0.4",
+  "name": "atc-padel-mcp",
+  "display_name": "Pádel en ATC (no oficial)",
+  "version": "0.2.0",
+  "description": "Turnos libres de pádel en ATC Sports (atcsports.com.ar) por zona, fecha, hora, duración y tipo de cancha.",
+  "long_description": "Pedile a Claude cosas como «canchas de pádel libres mañana a las 19 en zona oeste, 90 minutos» y te devuelve todos los turnos disponibles de la zona con precio y link para reservar, sin entrar club por club.\n\nZonas: GBA Oeste, GBA Norte, GBA Sur, CABA o cualquier localidad o barrio.\n\nProyecto no oficial, sin relación con ATC Sports. Solo consulta disponibilidad: no reserva ni paga.",
+  "author": {
+    "name": "nicolasmaibarra-code",
+    "url": "https://github.com/nicolasmaibarra-code"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nicolasmaibarra-code/atc-padel-mcp"
+  },
+  "homepage": "https://github.com/nicolasmaibarra-code/atc-padel-mcp",
+  "documentation": "https://github.com/nicolasmaibarra-code/atc-padel-mcp#readme",
+  "support": "https://github.com/nicolasmaibarra-code/atc-padel-mcp/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "uv",
+    "entry_point": "src/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "src/server.py"]
+    }
+  },
+  "tools": [
+    {
+      "name": "buscar_turnos",
+      "description": "Turnos libres en una zona o localidad, por fecha, hora o rango, duración y tipo de cancha."
+    },
+    {
+      "name": "disponibilidad_club",
+      "description": "Todos los turnos libres de un club en un día, por cancha."
+    },
+    {
+      "name": "buscar_clubes",
+      "description": "Clubes de una zona con dirección y link."
+    },
+    {
+      "name": "listar_zonas",
+      "description": "Zonas predefinidas y sus localidades."
+    }
+  ],
+  "keywords": ["padel", "pádel", "atc", "alquila tu cancha", "canchas", "turnos", "argentina"],
+  "license": "MIT",
+  "privacy_policies": ["https://atcsports.com.ar/privacy-policy"],
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": {
+      "python": ">=3.10"
+    }
+  }
+}
