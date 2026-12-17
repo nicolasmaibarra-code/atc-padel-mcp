@@ -1,0 +1,645 @@
+{
+ "sportclubs": [
+  {
+   "id": "1248",
+   "name": "LA CATEDRAL PADEL Y FUTBOL",
+   "state": "online",
+   "logo_url": "https://alquilatucancha-public.s3.sa-east-1.amazonaws.com/production/public/clubs/la-catedral-deportes-villa-luzuriaga.png?488322",
+   "background_url": "https://alquilatucancha-public.s3.sa-east-1.amazonaws.com/production/public/clubs/bg/la-catedral-padel-y-futbol.jpeg?160585",
+   "phone": "1169783535",
+   "location": {
+    "zone": {
+     "name": "Villa Luzuriaga",
+     "timezone": "America/Buenos_Aires",
+     "country": {
+      "id": 1,
+      "name": "Argentina",
+      "code": "ar",
+      "currency": "$",
+      "currency_code": "ARS"
+     }
+    },
+    "name": "MONSEÑOR BUFANO 2 A",
+    "lat": -34.6668547,
+    "lng": -58.5981138
+   },
+   "geohash": "69y6f944u",
+   "permalink": "la-catedral-padel-y-futbol",
+   "rating": {
+    "stars": 5,
+    "count": 0
+   },
+   "sport_ids": [
+    "7",
+    "5"
+   ],
+   "has_beelup": false,
+   "has_integration_with_f1": false,
+   "currency": "ARS",
+   "business_hours_for_given_date": {
+    "day_of_week": "FR",
+    "open": true,
+    "open_time": "08:00",
+    "close_time": "25:00"
+   },
+   "courts": {
+    "4488": {
+     "id": "4488",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 1 Padel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": null
+    },
+    "4489": {
+     "id": "4489",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 2 Padel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": null
+    },
+    "4490": {
+     "id": "4490",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 3 Padel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": null
+    }
+   },
+   "available_slots": [
+    {
+     "duration": 60,
+     "start": "2026-12-18T20:00-03:00",
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     },
+     "court_id": "4488"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T18:00-03:00",
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     },
+     "court_id": "4489"
+    }
+   ]
+  },
+  {
+   "id": "2310",
+   "name": "Kauri Club",
+   "state": "online",
+   "logo_url": "https://alquilatucancha-public.s3.sa-east-1.amazonaws.com/production/public/clubs/kauri-club-ramos-mejia.png?625919",
+   "background_url": "https://alquilatucancha-public.s3.sa-east-1.amazonaws.com/production/public/clubs/bg/kauri-club-ramos-mejia.jpeg?189597",
+   "phone": "1135071122",
+   "location": {
+    "zone": {
+     "name": "Ramos Mejía",
+     "timezone": "America/Buenos_Aires",
+     "country": {
+      "id": 1,
+      "name": "Argentina",
+      "code": "ar",
+      "currency": "$",
+      "currency_code": "ARS"
+     }
+    },
+    "name": "Triunvirato 1572",
+    "lat": -34.6538727,
+    "lng": -58.5777127
+   },
+   "geohash": "69y6g53n8",
+   "permalink": "kauri-club-ramos-mejia",
+   "rating": {
+    "stars": 5,
+    "count": 0
+   },
+   "sport_ids": [
+    "7",
+    "2",
+    "8"
+   ],
+   "has_beelup": false,
+   "has_integration_with_f1": false,
+   "currency": "ARS",
+   "business_hours_for_given_date": {
+    "day_of_week": "FR",
+    "open": true,
+    "open_time": "07:00",
+    "close_time": "24:30"
+   },
+   "courts": {
+    "9076": {
+     "id": "9076",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 1 Pádel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": {
+      "24": 1
+     }
+    },
+    "9077": {
+     "id": "9077",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 2 Pádel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": {
+      "24": 1
+     }
+    },
+    "9078": {
+     "id": "9078",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 3 Pádel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": {
+      "24": 1
+     }
+    },
+    "9079": {
+     "id": "9079",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 4 Pádel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": {
+      "24": 1
+     }
+    },
+    "9080": {
+     "id": "9080",
+     "has_lighting": true,
+     "is_roofed": false,
+     "name": "Cancha Pádel Descubierta Sintético y Cemento",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "synthetic-wall",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": {
+      "24": 1
+     }
+    },
+    "9498": {
+     "id": "9498",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 5 Pádel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": {
+      "24": 1
+     }
+    },
+    "9499": {
+     "id": "9499",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 6 Pádel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": {
+      "24": 1
+     }
+    }
+   },
+   "available_slots": [
+    {
+     "duration": 60,
+     "start": "2026-12-18T17:30-03:00",
+     "price": {
+      "cents": 4000000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 90,
+     "start": "2026-12-18T17:30-03:00",
+     "price": {
+      "cents": 5500000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 120,
+     "start": "2026-12-18T17:30-03:00",
+     "price": {
+      "cents": 7400000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T18:00-03:00",
+     "price": {
+      "cents": 4000000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 90,
+     "start": "2026-12-18T18:00-03:00",
+     "price": {
+      "cents": 5500000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 120,
+     "start": "2026-12-18T18:00-03:00",
+     "price": {
+      "cents": 7400000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T18:30-03:00",
+     "price": {
+      "cents": 4000000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 90,
+     "start": "2026-12-18T18:30-03:00",
+     "price": {
+      "cents": 5500000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T19:00-03:00",
+     "price": {
+      "cents": 4000000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 120,
+     "start": "2026-12-18T19:00-03:00",
+     "price": {
+      "cents": 7400000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 90,
+     "start": "2026-12-18T19:30-03:00",
+     "price": {
+      "cents": 5500000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T20:00-03:00",
+     "price": {
+      "cents": 4000000,
+      "currency": "ARS"
+     },
+     "court_id": "9080"
+    }
+   ]
+  },
+  {
+   "id": "477",
+   "name": "Belgrano Padel",
+   "state": "online",
+   "logo_url": "https://alquilatucancha-public.s3.sa-east-1.amazonaws.com/production/public/clubs/belgrano-padel-gba.png?221412",
+   "background_url": "https://alquilatucancha-public.s3.sa-east-1.amazonaws.com/production/public/clubs/bg/belgrano-padel-gba.jpeg?727333",
+   "phone": "+541168314113",
+   "location": {
+    "zone": {
+     "name": "GBA Oeste",
+     "timezone": "America/Buenos_Aires",
+     "country": {
+      "id": 1,
+      "name": "Argentina",
+      "code": "ar",
+      "currency": "$",
+      "currency_code": "ARS"
+     }
+    },
+    "name": "Belgrano 1063",
+    "lat": -34.6438812,
+    "lng": -58.5797225
+   },
+   "geohash": "69y6fvr8c",
+   "permalink": "belgrano-padel-gba",
+   "rating": {
+    "stars": 5,
+    "count": 0
+   },
+   "sport_ids": [
+    "7"
+   ],
+   "has_beelup": false,
+   "has_integration_with_f1": false,
+   "currency": "ARS",
+   "business_hours_for_given_date": {
+    "day_of_week": "FR",
+    "open": true,
+    "open_time": "09:00",
+    "close_time": "24:30"
+   },
+   "courts": {
+    "1360": {
+     "id": "1360",
+     "has_lighting": true,
+     "is_roofed": false,
+     "name": "Cancha 1",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": false,
+     "cancellation_policy": {
+      "72": 1
+     }
+    },
+    "1361": {
+     "id": "1361",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 2",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "synthetic-wall",
+     "is_beelup": false,
+     "capture": false,
+     "cancellation_policy": {
+      "72": 1
+     }
+    },
+    "1362": {
+     "id": "1362",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 3",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "court-flex",
+     "is_beelup": false,
+     "capture": false,
+     "cancellation_policy": {
+      "72": 1
+     }
+    }
+   },
+   "available_slots": [
+    {
+     "duration": 90,
+     "start": "2026-12-18T17:30-03:00",
+     "price": {
+      "cents": 6000000,
+      "currency": "ARS"
+     },
+     "court_id": "1360"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T18:00-03:00",
+     "price": {
+      "cents": 4000000,
+      "currency": "ARS"
+     },
+     "court_id": "1360"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T20:30-03:00",
+     "price": {
+      "cents": 4000000,
+      "currency": "ARS"
+     },
+     "court_id": "1360"
+    },
+    {
+     "duration": 90,
+     "start": "2026-12-18T20:30-03:00",
+     "price": {
+      "cents": 6000000,
+      "currency": "ARS"
+     },
+     "court_id": "1360"
+    },
+    {
+     "duration": 120,
+     "start": "2026-12-18T20:30-03:00",
+     "price": {
+      "cents": 8000000,
+      "currency": "ARS"
+     },
+     "court_id": "1360"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T17:30-03:00",
+     "price": {
+      "cents": 4000000,
+      "currency": "ARS"
+     },
+     "court_id": "1361"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T20:00-03:00",
+     "price": {
+      "cents": 4000000,
+      "currency": "ARS"
+     },
+     "court_id": "1361"
+    },
+    {
+     "duration": 90,
+     "start": "2026-12-18T20:00-03:00",
+     "price": {
+      "cents": 6000000,
+      "currency": "ARS"
+     },
+     "court_id": "1361"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T20:30-03:00",
+     "price": {
+      "cents": 4000000,
+      "currency": "ARS"
+     },
+     "court_id": "1361"
+    }
+   ]
+  },
+  {
+   "id": "99999",
+   "name": "Club Inventado",
+   "state": "online",
+   "logo_url": "https://alquilatucancha-public.s3.sa-east-1.amazonaws.com/production/public/clubs/la-catedral-deportes-villa-luzuriaga.png?488322",
+   "background_url": "https://alquilatucancha-public.s3.sa-east-1.amazonaws.com/production/public/clubs/bg/la-catedral-padel-y-futbol.jpeg?160585",
+   "phone": "1169783535",
+   "location": {
+    "zone": {
+     "name": "Localidad Rara",
+     "timezone": "America/Buenos_Aires",
+     "country": {
+      "id": 1,
+      "name": "Argentina",
+      "code": "ar",
+      "currency": "$",
+      "currency_code": "ARS"
+     }
+    },
+    "name": "MONSEÑOR BUFANO 2 A",
+    "lat": -34.6668547,
+    "lng": -58.5981138
+   },
+   "geohash": "69y6f944u",
+   "permalink": "la-catedral-padel-y-futbol",
+   "rating": {
+    "stars": 5,
+    "count": 0
+   },
+   "sport_ids": [
+    "7",
+    "5"
+   ],
+   "has_beelup": false,
+   "has_integration_with_f1": false,
+   "currency": "ARS",
+   "business_hours_for_given_date": {
+    "day_of_week": "FR",
+    "open": true,
+    "open_time": "08:00",
+    "close_time": "25:00"
+   },
+   "courts": {
+    "4488": {
+     "id": "4488",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 1 Padel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": null
+    },
+    "4489": {
+     "id": "4489",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 2 Padel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": null
+    },
+    "4490": {
+     "id": "4490",
+     "has_lighting": true,
+     "is_roofed": true,
+     "name": "Cancha 3 Padel",
+     "sport_ids": [
+      "7"
+     ],
+     "surface_type": "blindex-synthetic",
+     "is_beelup": false,
+     "capture": true,
+     "cancellation_policy": null
+    }
+   },
+   "available_slots": [
+    {
+     "duration": 60,
+     "start": "2026-12-18T20:00-03:00",
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     },
+     "court_id": "4488"
+    },
+    {
+     "duration": 60,
+     "start": "2026-12-18T18:00-03:00",
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     },
+     "court_id": "4489"
+    }
+   ]
+  }
+ ]
+}

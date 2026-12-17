@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "atc-padel-mcp"
+version = "0.1.0"
+description = "Servidor MCP y cliente Python para consultar turnos libres de pádel en ATC Sports (Argentina). No oficial."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+keywords = ["mcp", "padel", "atc", "alquila tu cancha", "claude"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Natural Language :: Spanish",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "requests>=2.31",
+    "mcp>=2.0,<3",
+    "tzdata>=2024.1; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+pandas = ["pandas>=2.0"]
+dev = ["pytest>=8", "mcp>=2.0,<3", "pandas>=2.0", "ruff>=0.6"]
+
+[project.scripts]
+atc-padel-mcp = "atc_padel.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atc_padel"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["online: pega contra la API real de ATC (se omite por defecto; correr con -m online)"]
+addopts = "-m 'not online'"
+
+[tool.ruff]
+line-length = 110

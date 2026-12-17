@@ -1,0 +1,142 @@
+# atc-padel-mcp
+
+Consultá turnos libres de pádel en [ATC Sports](https://atcsports.com.ar/) (Alquilá Tu Cancha) sin
+entrar club por club. Hay tres formas de usarlo:
+
+- **Servidor MCP** para Claude (Desktop o Claude Code): le pedís *«quiero jugar mañana a las 19 en zona
+  oeste, 90 minutos, cubierta»* y te devuelve la lista de turnos libres con precio y link.
+- **Notebook de Google Colab**: parámetros en un formulario, *Ejecutar todo*, tabla y CSV.
+- **Librería Python** (`atc_padel`).
+
+> **Proyecto no oficial.** No tiene relación con ATC Sports. Usa la misma API JSON pública que consume
+> su sitio web, que no está documentada y puede cambiar sin aviso. Es de solo lectura: **no reserva
+> ni paga**; para reservar se entra al link del club. La disponibilidad cambia en tiempo real.
+
+[![Abrir en Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nicolasmaibarra-code/atc-padel-mcp/blob/main/notebooks/atc_padel_colab.ipynb)
+
+## Servidor MCP
+
+### Requisitos
+
+[`uv`](https://docs.astral.sh/uv/getting-started/installation/), que instala Python y las dependencias
+por su cuenta.
+
+Windows (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+macOS:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+### Claude Desktop
+
+Editá `claude_desktop_config.json` (en Claude Desktop: *Settings → Developer → Edit Config*):
+
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "atc-padel": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/nicolasmaibarra-code/atc-padel-mcp", "atc-padel-mcp"]
+    }
+  }
+}
+```
+
+Reiniciá Claude Desktop. Si Windows no encuentra `uvx`, poné la ruta completa
+(`C:\\Users\\<usuario>\\.local\\bin\\uvx.exe`).
+
+### Claude Code
+
+```bash
+claude mcp add atc-padel -- uvx --from git+https://github.com/nicolasmaibarra-code/atc-padel-mcp atc-padel-mcp
+```
+
+### Herramientas
+
+| Herramienta | Para qué |
+|---|---|
+| `buscar_turnos` | Turnos libres en una zona: fecha, hora exacta o rango, duración, cubierta/descubierta. Ordenados por hora y club. |
+| `disponibilidad_club` | Todo el día de un club, por cancha. |
+| `buscar_clubes` | Clubes de una zona (id, dirección, link), con filtro por nombre. |
+| `listar_zonas` | Zonas predefinidas y sus localidades. |
+
+`zona` acepta `GBA Oeste`, `GBA Norte`, `GBA Sur`, `CABA` (o «zona oeste», «capital»…) o cualquier
+localidad o barrio («Castelar», «Palermo»), que se busca en un radio (`radio_km`, 5 km por defecto).
+
+Ejemplos de pedidos:
+
+- «¿Qué canchas de pádel hay libres mañana a las 19 en zona oeste, 90 minutos?»
+- «Buscame algo cubierto en Ramos Mejía el sábado entre las 18 y las 21.»
+- «¿Qué turnos le quedan hoy a PadelHaus después de las 20?»
+
+## Notebook de Colab
+
+[`notebooks/atc_padel_colab.ipynb`](notebooks/atc_padel_colab.ipynb). Se cambia solo la celda de parámetros
+(deporte, zona, fecha, hora o rango, tipo de cancha, duración) y se corre *Entorno de ejecución →
+Ejecutar todo*. Devuelve la tabla con link para reservar, un resumen (clubes consultados, clubes con
+disponibilidad, turnos) y, opcionalmente, el CSV. No instala nada: el código va embebido.
+
+## Librería
+
+```bash
+pip install "git+https://github.com/nicolasmaibarra-code/atc-padel-mcp"
+```
+
+```python
+from atc_padel import buscar_turnos, a_dataframe
+
+r = buscar_turnos(zona="GBA Oeste", fecha="mañana", hora_desde="19:00", duracion_min=90,
+                  tipo_cancha="indistinto")
+print(r.mensaje())
+df = a_dataframe(r)   # requiere pandas
+```
+
+## Cómo funciona
+
+Ver [`docs/api.md`](docs/api.md). En resumen:
+
+- `GET https://atcsports.io/api/v3/availability/sportclubs?date_time=…&sport_id=7&geohash_9=…` devuelve
+  los clubes en ~20 km de un punto con sus turnos libres en una ventana de ±90 min. Es lo que usa la
+  página de resultados del sitio. Con eso una búsqueda de GBA Oeste a una hora cuesta 4 llamadas.
+- `GET https://atcsports.io/api/v3/availability/sportclubs/{id}?date=…` devuelve el día completo de un club.
+- «Cubierta» es un atributo de cada cancha, no del club.
+- La duración cambia precio **y** disponibilidad: a la misma hora un club puede ofrecer 60 y 120 min y no 90.
+- ATC no tiene un catálogo de zonas: cada zona predefinida es un conjunto de puntos de consulta más una
+  lista de localidades ([`zonas.py`](src/atc_padel/zonas.py)). Las localidades que no están en ninguna lista
+  se informan como «no clasificadas» para poder agregarlas.
+
+**Validación (17/12/2026):** para *GBA Oeste, 18/12, 18:00–21:00* el modo rápido (4 llamadas) y el modo
+detallado (una llamada por club, 49 clubes) devolvieron exactamente los mismos 402 turnos. Se contrastaron
+turnos, duraciones y precios contra la web renderizada en tres clubes y coincidieron.
+
+**Uso respetuoso:** llamadas secuenciales con al menos 0,4–0,5 s entre una y otra, caché de 2 minutos en el
+servidor MCP y `User-Agent` de navegador normal. `robots.txt` de ambos dominios permite el acceso.
+
+## Desarrollo
+
+```bash
+uv venv && uv pip install -e ".[dev]"
+pytest                    # tests offline con respuestas grabadas de la API
+pytest -m online          # un test contra la API real
+python tools/build_notebook.py   # regenerar el notebook después de tocar src/
+```
+
+## Limitaciones
+
+- La API no es pública ni documentada: si ATC la cambia, esto se rompe.
+- Solo Argentina y, en las zonas predefinidas, AMBA. Otras ciudades funcionan buscando por localidad.
+- Los turnos que cruzan la medianoche se consultan con la fecha del día siguiente.
+- No reserva ni paga (fuera del alcance de esta versión).
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE).

@@ -1,0 +1,1171 @@
+{
+ "id": "1248",
+ "permalink": "la-catedral-padel-y-futbol",
+ "name": "LA CATEDRAL PADEL Y FUTBOL",
+ "state": "online",
+ "logo_url": "https://alquilatucancha-public.s3.sa-east-1.amazonaws.com/production/public/clubs/la-catedral-deportes-villa-luzuriaga.png?488322",
+ "background_url": "https://alquilatucancha-public.s3.sa-east-1.amazonaws.com/production/public/clubs/bg/la-catedral-padel-y-futbol.jpeg?160585",
+ "phone": "1169783535",
+ "has_beelup": false,
+ "has_integration_with_f1": false,
+ "sport_ids": [
+  "7",
+  "5"
+ ],
+ "location": {
+  "zone": {
+   "name": "Villa Luzuriaga",
+   "timezone": "America/Buenos_Aires",
+   "country": {
+    "code": "ar",
+    "currency": "$",
+    "currency_code": "ARS"
+   }
+  },
+  "name": "MONSEÑOR BUFANO 2 A",
+  "lat": -34.6668547,
+  "lng": -58.5981138
+ },
+ "geohash": "69y6f944u",
+ "rating": {
+  "stars": 5,
+  "count": 0
+ },
+ "date": "2026-12-18",
+ "business_hours_for_given_date": {
+  "day_of_week": "FR",
+  "open": true,
+  "open_time": "08:00",
+  "close_time": "25:00"
+ },
+ "currency": "ARS",
+ "available_courts": [
+  {
+   "id": "4488",
+   "name": "Cancha 1 Padel",
+   "surface_type": "blindex-synthetic",
+   "has_lighting": true,
+   "is_roofed": true,
+   "sport_ids": [
+    "7"
+   ],
+   "available_slots": [
+    {
+     "start": "2026-12-18T15:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 6400000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T20:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T22:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 5000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T22:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T22:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 6400000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T23:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 5000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T23:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-19T00:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    }
+   ],
+   "is_beelup": false,
+   "capture": true,
+   "cancellation_policy": null
+  },
+  {
+   "id": "4489",
+   "name": "Cancha 2 Padel",
+   "surface_type": "blindex-synthetic",
+   "has_lighting": true,
+   "is_roofed": true,
+   "sport_ids": [
+    "7"
+   ],
+   "available_slots": [
+    {
+     "start": "2026-12-18T15:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T18:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T23:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T23:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 5000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T23:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 6400000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-19T00:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    }
+   ],
+   "is_beelup": false,
+   "capture": true,
+   "cancellation_policy": null
+  },
+  {
+   "id": "4490",
+   "name": "Cancha 3 Padel",
+   "surface_type": "blindex-synthetic",
+   "has_lighting": true,
+   "is_roofed": true,
+   "sport_ids": [
+    "7"
+   ],
+   "available_slots": [
+    {
+     "start": "2026-12-18T15:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T22:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T22:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 5000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T22:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 6400000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T23:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T23:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 5000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-19T00:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 3600000,
+      "currency": "ARS"
+     }
+    }
+   ],
+   "is_beelup": false,
+   "capture": true,
+   "cancellation_policy": null
+  },
+  {
+   "id": "9924",
+   "name": "Cancha 1 F11",
+   "surface_type": "synthetic",
+   "has_lighting": true,
+   "is_roofed": false,
+   "sport_ids": [
+    "5"
+   ],
+   "available_slots": [
+    {
+     "start": "2026-12-18T08:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T08:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T08:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T09:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T09:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T09:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T09:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T09:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T09:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T10:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T10:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T10:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T10:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T10:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T10:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T11:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T11:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T11:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T11:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T11:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T11:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T17:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T17:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T17:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T17:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T17:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T18:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T18:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T18:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T19:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-19T00:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    }
+   ],
+   "is_beelup": false,
+   "capture": true,
+   "cancellation_policy": {
+    "24": 1
+   }
+  },
+  {
+   "id": "9925",
+   "name": "Cancha 2 F11",
+   "surface_type": "synthetic",
+   "has_lighting": true,
+   "is_roofed": false,
+   "sport_ids": [
+    "5"
+   ],
+   "available_slots": [
+    {
+     "start": "2026-12-18T08:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T10:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T10:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T10:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T11:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T11:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T11:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T12:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T13:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T14:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T15:30-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T16:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T17:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T17:00-03:00",
+     "duration": 120,
+     "price": {
+      "cents": 24000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T17:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T18:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T20:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T20:00-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T20:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T22:30-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T22:30-03:00",
+     "duration": 90,
+     "price": {
+      "cents": 18000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-18T23:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    },
+    {
+     "start": "2026-12-19T00:00-03:00",
+     "duration": 60,
+     "price": {
+      "cents": 12000000,
+      "currency": "ARS"
+     }
+    }
+   ],
+   "is_beelup": false,
+   "capture": true,
+   "cancellation_policy": {
+    "24": 1
+   }
+  }
+ ]
+}
