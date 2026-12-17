@@ -20,7 +20,8 @@ Tres formas, de la más simple a la más manual. Con una alcanza.
 
 ### Opción 1: extensión de un clic (recomendada)
 
-1. Descargá [`atc-padel-mcp.mcpb`](https://github.com/nicolasmaibarra-code/atc-padel-mcp/releases/latest/download/atc-padel-mcp.mcpb).
+1. Descargá [`atc-padel-mcp.mcpb`](https://github.com/nicolasmaibarra-code/atc-padel-mcp/raw/main/extension/atc-padel-mcp.mcpb)
+   (el navegador lo baja directo; si lo abre como texto, clic derecho → *Guardar enlace como…*).
 2. Hacé doble clic en el archivo. Claude Desktop abre una ventana con los datos de la extensión: tocá **Install**.
    (También podés arrastrar el archivo a la ventana de Claude Desktop, o ir a
    *Settings → Extensions → Advanced settings → Install Extension…*.)
@@ -150,6 +151,7 @@ uv venv && uv pip install -e ".[dev]"
 pytest                    # tests offline con respuestas grabadas de la API
 pytest -m online          # un test contra la API real
 python tools/build_notebook.py   # regenerar el notebook después de tocar src/
+npx -y @anthropic-ai/mcpb@2.1.2 pack . extension/atc-padel-mcp.mcpb   # regenerar la extensión
 ```
 
 ## Limitaciones
