@@ -25,7 +25,7 @@ Buscador de clubes (página `/results` del sitio).
 | Parámetro | Ejemplo | Nota |
 |---|---|---|
 | `date_time` | `2026-12-18T19:00` | Hora local. La respuesta trae turnos que empiezan entre `date_time − 90 min` y `date_time + 90 min`. |
-| `sport_id` | `7` | Pádel = 7, fútbol = 1, tenis = 2. Solo devuelve clubes con ese deporte y turnos de canchas de ese deporte. |
+| `sport_id` | `7` | Pádel = 7, tenis = 8, squash = 9, fútbol 5 = 2, fútbol 6 = 15, fútbol 7 = 3, fútbol 8 = 13, fútbol 9 = 4, fútbol 11 = 5 (deducidos de los nombres de las canchas; la API no publica el catálogo). Solo devuelve clubes con ese deporte y turnos de canchas de ese deporte. |
 | `geohash_9` | `69y6f5hdg` | Centro de la búsqueda. Radio observado: ~20 km. |
 | `duration` | — | Se ignora: la respuesta trae todas las duraciones. |
 
@@ -64,3 +64,8 @@ y `available_slots[]` (`start`, `duration`, `price`).
 - Las duraciones de pádel que aparecen son 30, 60, 90 y 120 min; cada club decide cuáles ofrece en cada horario.
 - `location.zone.name` lo carga cada club y no es uniforme («Capital Federal», «CABA», «GBA Oeste», localidades).
 - Las dos vías (buscador y detalle por club) dieron los mismos turnos en la validación.
+
+## Horizonte
+
+Los clubes publican turnos con hasta 7 días de anticipación (relevado el 17/12/2026: hoy + 7 trae
+turnos; hoy + 8 en adelante, los clubes aparecen pero sin turnos).

@@ -1,5 +1,5 @@
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -22,6 +22,14 @@ from atc_padel.core import (
 
 FIX = Path(__file__).parent / "fixtures"
 FECHA = date(2026, 12, 18)
+AHORA = datetime(2026, 12, 17, 12, 0, tzinfo=core.TZ)  # jueves
+
+
+@pytest.fixture(autouse=True)
+def reloj_fijo(monkeypatch, request):
+    """Fija «ahora» para que los tests no dependan del día en que corren (salvo los online)."""
+    if "online" not in request.keywords:
+        monkeypatch.setattr(core, "ahora", lambda: AHORA)
 
 
 class FakeClient(ATCClient):
@@ -52,12 +60,13 @@ class FakeClient(ATCClient):
     ("19:00", "19:00"), ("19", "19:00"), ("19hs", "19:00"), ("19 hs", "19:00"), ("19Hs.", "19:00"),
     ("19.30", "19:30"), ("19h30", "19:30"), ("7pm", "19:00"), ("7:30 p.m.", "19:30"),
     ("12am", "00:00"), (19, "19:00"), ("0:00", "00:00"), ("24:00", "24:00"),
+    ("1930", "19:30"), ("930hs", "09:30"), (19.5, "19:30"),
 ])
 def test_normalizar_hora(entrada, esperado):
     assert formatear_hora(normalizar_hora(entrada)) == esperado
 
 
-@pytest.mark.parametrize("malo", ["", "25:00", "19:75", "tarde", None])
+@pytest.mark.parametrize("malo", ["", "25:00", "19:75", "tarde", None, "2500"])
 def test_normalizar_hora_invalida(malo):
     with pytest.raises(ValueError):
         normalizar_hora(malo)
@@ -68,8 +77,56 @@ def test_parsear_fecha():
     assert parsear_fecha("18/12/2026") == FECHA
     assert parsear_fecha("mañana") == core.hoy() + timedelta(days=1)
     assert parsear_fecha(None) == core.hoy()
+
+
+@pytest.mark.parametrize("entrada,esperado", [
+    ("pasado mañana", date(2026, 12, 19)), ("  Mañana ", date(2026, 12, 18)),
+    ("19/12/26", date(2026, 12, 19)), ("19-12-2026", date(2026, 12, 19)),
+    ("2026-12-19T20:00", date(2026, 12, 19)), ("02/01", date(2027, 1, 2)),
+    ("sábado", date(2026, 12, 19)), ("el viernes", date(2026, 12, 18)),
+    ("jueves", date(2026, 12, 17)), ("el próximo jueves", date(2026, 12, 24)),
+    ("miércoles que viene", date(2026, 12, 23)),
+])
+def test_parsear_fecha_formatos(entrada, esperado):
+    assert parsear_fecha(entrada) == esperado
+
+
+@pytest.mark.parametrize("mala,texto", [("29/02/2027", "no existe"), ("31/04", "no existe"),
+                                        ("sabadito", "no reconocida"), ("19", "no reconocida")])
+def test_parsear_fecha_invalida(mala, texto):
+    with pytest.raises(ValueError, match=texto):
+        parsear_fecha(mala)
+
+
+def test_fecha_u_hora_pasada():
+    with pytest.raises(ValueError, match="ya pasó"):
+        buscar_turnos("GBA Oeste", "2026-12-10", "19", client=FakeClient())
+    with pytest.raises(ValueError, match="son las 12:00"):
+        buscar_turnos("GBA Oeste", "hoy", "08:00", "11:30", client=FakeClient())
+    buscar_turnos("GBA Oeste", "hoy", "08:00", "13:00", client=FakeClient())  # el rango sigue abierto
+
+
+def test_rango_que_cruza_medianoche():
+    with pytest.raises(ValueError, match="medianoche"):
+        buscar_turnos("GBA Oeste", FECHA, "22", "1", client=FakeClient())
+
+
+@pytest.mark.parametrize("deporte,sid", [("padel", 7), ("Pádel", 7), ("tenis", 8), ("futbol", 2),
+                                         ("fútbol 5", 2), ("futbol7", 3), ("F11", 5), ("squash", 9)])
+def test_deportes(deporte, sid):
+    assert core._sport_id(deporte) == sid
+
+
+@pytest.mark.parametrize("dur,esperado", [(90, 90), ("90", 90), ("90 min", 90), (None, None),
+                                          ("cualquiera", None), (0, None)])
+def test_duracion(dur, esperado):
+    assert core._normalizar_duracion(dur) == esperado
+
+
+@pytest.mark.parametrize("mala", ["noventa", -30, 1000])
+def test_duracion_invalida(mala):
     with pytest.raises(ValueError):
-        parsear_fecha("el jueves")
+        core._normalizar_duracion(mala)
 
 
 def test_ventanas_cubren_el_rango():
@@ -134,6 +191,67 @@ def test_disponibilidad_club_solo_padel():
     assert next((t.cancha, t.hora_inicio, t.precio) for t in f) == ("Cancha 1 Padel", "20:00", 36000.0)
 
 
+def test_zona_predefinida_con_radio():
+    z = resolver_zona("GBA Norte", radio_km=3)
+    assert z.radio_km == 3 and len(z.centros) == 1 and "GBA Norte" in z.nombre
+
+
+@pytest.mark.parametrize("radio", [0, -5])
+def test_radio_invalido(radio):
+    with pytest.raises(ValueError, match="radio_km"):
+        resolver_zona("Castelar", FakeClient(), radio_km=radio)
+
+
+def test_zona_vacia():
+    with pytest.raises(ValueError, match="falta la zona"):
+        resolver_zona("  ", FakeClient())
+
+
+SUG_SAN_MARTIN = [
+    {"main_text": "San Martín de los Andes", "description": "San Martín de los Andes, Neuquén, Argentina"},
+    {"main_text": "San Martín", "description": "San Martín, Provincia de Buenos Aires, Argentina"},
+    {"main_text": "San Martín", "description": "San Martín, Mendoza, Argentina"},
+]
+
+
+@pytest.mark.parametrize("texto,esperado", [
+    ("san martin", "San Martín, Provincia de Buenos Aires, Argentina"),
+    ("san martin, mendoza", "San Martín, Mendoza, Argentina"),
+    ("san martin de los andes", "San Martín de los Andes, Neuquén, Argentina"),
+])
+def test_elegir_localidad(texto, esperado):
+    assert core._elegir_sugerencia(SUG_SAN_MARTIN, texto)["description"] == esperado
+
+
+@pytest.mark.parametrize("club_id", ["", "PadelHaus", "../../zones/suggestions?q=a", "12/34"])
+def test_club_id_invalido(club_id):
+    with pytest.raises(ValueError, match="club_id inválido"):
+        obtener_disponibilidad_club(club_id, FECHA, client=FakeClient())
+
+
+def test_club_inexistente():
+    class Cliente404(FakeClient):
+        def get(self, path, params=None):
+            raise core.ATCError(f"404 en {path}")
+
+    with pytest.raises(ValueError, match="no existe un club con id 999"):
+        obtener_disponibilidad_club("999", FECHA, client=Cliente404())
+
+
+def test_api_caida_da_error_claro_y_corta_rapido():
+    class ClienteCaido(FakeClient):
+        def get(self, path, params=None):
+            self.llamadas += 1
+            if path == "zones/suggestions":
+                return super().get(path, params)
+            raise core.ATCError("no se pudo consultar: Connection refused")
+
+    c = ClienteCaido()
+    with pytest.raises(core.ATCError, match="No se pudo consultar ATC"):
+        buscar_turnos("GBA Oeste", FECHA, "0", "24", None, client=c)
+    assert c.llamadas == 1, "tiene que cortar después de la primera consulta fallida"
+
+
 def test_localidad_por_radio():
     z = resolver_zona("Morón", FakeClient(), radio_km=3)
     assert isinstance(z, Zona) and z.radio_km == 3
@@ -163,3 +281,10 @@ def test_versiones_coinciden():
     manifest = json.loads((raiz / "manifest.json").read_text(encoding="utf-8"))
     pyproject = re.search(r'^version = "([^"]+)"', (raiz / "pyproject.toml").read_text(encoding="utf-8"), re.MULTILINE)
     assert manifest["version"] == pyproject.group(1) == atc_padel.__version__
+
+
+def test_fecha_lejana_avisa_que_no_hay_turnos_publicados():
+    r = buscar_turnos("GBA Oeste", "2027-01-20", "03:00", None, 90, client=FakeClient())
+    assert r.turnos == [] and "días de anticipación" in r.mensaje()
+    r2 = buscar_turnos("GBA Oeste", FECHA, "03:00", None, 90, client=FakeClient())
+    assert "anticipación" not in r2.mensaje()

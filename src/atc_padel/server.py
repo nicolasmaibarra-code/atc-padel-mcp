@@ -7,15 +7,17 @@ from __future__ import annotations
 
 import logging
 import sys
-from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
 from . import __version__
 from .core import (
+    DEPORTES,
     ZONAS,
     ATCClient,
+    ATCError,
+    _normalizar_duracion,
     filtrar_turnos,
     normalizar_hora,
     obtener_clubes_por_zona,
@@ -34,6 +36,9 @@ Consulta turnos libres de canchas (pádel por defecto) en ATC Sports (atcsports.
   un radio `radio_km` (5 km por defecto).
 - Fechas: "hoy", "mañana", AAAA-MM-DD o DD/MM. Horas: "19", "19:30", "19hs", "7pm".
   Si el usuario da un rango ("entre 18 y 21") usá hora_desde y hora_hasta (hora de inicio).
+- Si la localidad que se resolvió (campo `parametros.zona`) no es la que quiso el usuario, repetí la
+  búsqueda con «Localidad, Provincia» (p. ej. "San Martín, Mendoza").
+- Deportes: {", ".join(DEPORTES)} ("futbol" = fútbol 5).
 - La duración cambia la disponibilidad y el precio: un club puede ofrecer 60 y 120 min a una
   hora y no 90. Precios en ARS por turno completo (no por persona).
 - Mostrá los resultados como tabla: hora, club, localidad, cancha, cubierta/descubierta, precio, link.
@@ -47,12 +52,19 @@ mcp = MCPServer(
     version=__version__,
 )
 
-_client = ATCClient(delay=0.4, cache_ttl=120)
+# Timeout y reintentos acotados: si ATC no responde, el error tiene que llegar antes de que el
+# cliente MCP corte la llamada.
+_client = ATCClient(delay=0.4, cache_ttl=120, timeout=15, reintentos=1)
+_HORA = str | int | float | None
 _LECTURA = ToolAnnotations(readOnlyHint=True, openWorldHint=True, idempotentHint=True)
 
 
 def _err(e: Exception) -> dict:
-    return {"error": str(e)}
+    msg = str(e)
+    if isinstance(e, ATCError) and not msg.startswith("No se pudo consultar ATC"):
+        msg = ("No se pudo consultar ATC Sports (atcsports.io): puede ser un problema de conexión o que "
+               f"el servicio no esté respondiendo. Probá de nuevo en unos minutos. Detalle: {msg}")
+    return {"error": msg}
 
 
 @mcp.tool(title="Listar zonas", annotations=_LECTURA)
@@ -68,29 +80,30 @@ def listar_zonas() -> dict:
 @mcp.tool(title="Buscar turnos libres", annotations=_LECTURA)
 def buscar_turnos(
     zona: str = "GBA Oeste",
-    fecha: str = "hoy",
-    hora_desde: str = "19:00",
-    hora_hasta: str | None = None,
-    duracion_min: Literal[30, 60, 90, 120] | None = 90,
-    tipo_cancha: Literal["indistinto", "cubierta", "descubierta"] = "indistinto",
+    fecha: str | int = "hoy",
+    hora_desde: _HORA = "19:00",
+    hora_hasta: _HORA = None,
+    duracion_min: int | str | None = 90,
+    tipo_cancha: str = "indistinto",
     radio_km: float | None = None,
-    deporte: Literal["padel", "futbol", "tenis"] = "padel",
+    deporte: str = "padel",
     max_resultados: int = 80,
 ) -> dict:
     """Busca turnos libres en todos los clubes de una zona y devuelve la lista ordenada por hora y club.
 
     Args:
         zona: zona predefinida (ver listar_zonas) o nombre de localidad/barrio, p. ej. "Ramos Mejía".
-        fecha: "hoy", "mañana", AAAA-MM-DD o DD/MM.
+        fecha: "hoy", "mañana", "pasado mañana", día de la semana ("sábado"), AAAA-MM-DD o DD/MM.
         hora_desde: hora de inicio buscada ("19", "19:30", "7pm").
         hora_hasta: si se indica, busca turnos que EMPIECEN entre hora_desde y hora_hasta.
-        duracion_min: 30, 60, 90 o 120; None = cualquier duración.
+        duracion_min: minutos (60, 90, 120; a veces 30); None = cualquier duración.
         tipo_cancha: "cubierta", "descubierta" o "indistinto".
         radio_km: radio alrededor de la localidad (máx. 20). Si se pasa con una zona
             predefinida, se usa su primer centro.
-        deporte: "padel" por defecto.
-        max_resultados: tope de turnos devueltos (el resumen cuenta todos).
+        deporte: "padel" (por defecto), "tenis", "squash", "futbol 5" ... "futbol 11".
+        max_resultados: tope de turnos devueltos, 1 a 300 (el resumen cuenta todos).
     """
+    max_resultados = max(1, min(int(max_resultados), 300))
     try:
         r = _buscar_turnos(zona=zona, fecha=fecha, hora_desde=hora_desde, hora_hasta=hora_hasta,
                            duracion_min=duracion_min, tipo_cancha=tipo_cancha, deporte=deporte,
@@ -98,7 +111,7 @@ def buscar_turnos(
     except Exception as e:  # noqa: BLE001
         return _err(e)
     turnos = [
-        {k: v for k, v in t.a_dict().items() if k not in ("cubierta", "club_id", "cancha_id")}
+        {k: v for k, v in t.a_dict().items() if k not in ("cubierta", "cancha_id")}
         for t in r.turnos[:max_resultados]
     ]
     out = {
@@ -118,21 +131,30 @@ def buscar_turnos(
 
 @mcp.tool(title="Disponibilidad de un club", annotations=_LECTURA)
 def disponibilidad_club(
-    club_id: str,
-    fecha: str = "hoy",
-    hora_desde: str | None = None,
-    hora_hasta: str | None = None,
-    duracion_min: Literal[30, 60, 90, 120] | None = None,
-    tipo_cancha: Literal["indistinto", "cubierta", "descubierta"] = "indistinto",
-    deporte: Literal["padel", "futbol", "tenis"] = "padel",
+    club_id: str | int,
+    fecha: str | int = "hoy",
+    hora_desde: _HORA = None,
+    hora_hasta: _HORA = None,
+    duracion_min: int | str | None = None,
+    tipo_cancha: str = "indistinto",
+    deporte: str = "padel",
 ) -> dict:
-    """Todos los turnos libres de un club en un día, por cancha. El club_id sale de buscar_clubes o buscar_turnos."""
+    """Todos los turnos libres de un club en un día, por cancha.
+
+    Args:
+        club_id: id numérico del club (sale de buscar_clubes o buscar_turnos).
+        fecha: igual que en buscar_turnos.
+        hora_desde / hora_hasta: rango de hora de inicio (opcional).
+        duracion_min: minutos; None = cualquier duración.
+        tipo_cancha: "cubierta", "descubierta" o "indistinto".
+        deporte: igual que en buscar_turnos.
+    """
     try:
         f = parsear_fecha(fecha)
         club, ts = obtener_disponibilidad_club(club_id, f, deporte, _client)
         desde = normalizar_hora(hora_desde) if hora_desde else 0
         hasta = normalizar_hora(hora_hasta) if hora_hasta else 24 * 60
-        ts = filtrar_turnos(ts, f, desde, hasta, duracion_min, tipo_cancha)
+        ts = filtrar_turnos(ts, f, desde, hasta, _normalizar_duracion(duracion_min), tipo_cancha)
     except Exception as e:  # noqa: BLE001
         return _err(e)
     return {
@@ -149,8 +171,15 @@ def disponibilidad_club(
 @mcp.tool(title="Buscar clubes", annotations=_LECTURA)
 def buscar_clubes(zona: str = "GBA Oeste", radio_km: float | None = None,
                   nombre: str | None = None,
-                  deporte: Literal["padel", "futbol", "tenis"] = "padel") -> dict:
-    """Lista los clubes de una zona (con id, dirección y link). Opcionalmente filtra por parte del nombre."""
+                  deporte: str = "padel") -> dict:
+    """Lista los clubes de una zona que tienen el deporte (con id, dirección y link).
+
+    Args:
+        zona: zona predefinida o localidad/barrio, como en buscar_turnos.
+        radio_km: radio alrededor de la localidad (máx. 20).
+        nombre: filtra por parte del nombre del club (sin distinguir mayúsculas ni tildes).
+        deporte: igual que en buscar_turnos.
+    """
     try:
         clubes, _ = obtener_clubes_por_zona(zona, None, deporte, _client, radio_km)
     except Exception as e:  # noqa: BLE001

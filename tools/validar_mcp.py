@@ -158,9 +158,13 @@ async def validar(modo: str, completo: bool) -> Validador:
             print("\n[8] Manejo de errores")
             e1 = _datos(await s.call_tool("buscar_turnos", {"zona": "GBA Oeste", "fecha": "30/02"}))
             v.check("error" in e1, "fecha inválida -> mensaje de error, no se cae", str(e1)[:150])
-            e2 = await s.call_tool("buscar_turnos", {"zona": "GBA Oeste", "duracion_min": 45})
-            v.check(bool(getattr(e2, "is_error", getattr(e2, "isError", False))),
-                    "duración fuera de 30/60/90/120 -> rechazada por el esquema")
+            e2 = _datos(await s.call_tool("buscar_turnos", {"zona": "GBA Oeste", "fecha": "mañana",
+                                                            "tipo_cancha": "flotante"}))
+            v.check("error" in e2, "tipo de cancha inválido -> mensaje de error", str(e2)[:150])
+            h = _datos(await s.call_tool("buscar_turnos", {"zona": "CABA", "fecha": "mañana",
+                                                           "hora_desde": 20, "duracion_min": "90"}))
+            v.check("error" not in h and h.get("parametros", {}).get("hora_desde") == "20:00",
+                    "acepta hora como número y duración como texto", str(h)[:150])
             e3 = _datos(await s.call_tool("disponibilidad_club", {"club_id": "no-existe-123", "fecha": "hoy"}))
             v.check("error" in e3 or not e3.get("turnos"), "club inexistente -> error o vacío", str(e3)[:150])
             z2 = _datos(await s.call_tool("listar_zonas", {}))

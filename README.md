@@ -92,6 +92,8 @@ claude mcp add atc-padel -- uvx --from git+https://github.com/nicolasmaibarra-co
 | `buscar_clubes` | Clubes de una zona (id, dirección, link), con filtro por nombre. |
 | `listar_zonas` | Zonas predefinidas y sus localidades. |
 
+Deportes: pádel (por defecto), tenis, squash y fútbol 5 a 11. Fechas: «hoy», «mañana», «sábado», AAAA-MM-DD o DD/MM.
+
 `zona` acepta `GBA Oeste`, `GBA Norte`, `GBA Sur`, `CABA` (o «zona oeste», «capital»…) o cualquier
 localidad o barrio («Castelar», «Palermo»), que se busca en un radio (`radio_km`, 5 km por defecto).
 
@@ -151,12 +153,14 @@ uv venv && uv pip install -e ".[dev]"
 pytest                    # tests offline con respuestas grabadas de la API
 pytest -m online          # un test contra la API real
 python tools/validar_mcp.py --completo   # levanta el servidor MCP por stdio y prueba las 4 herramientas contra la API real
+python tools/estres_mcp.py               # casos límite y entradas raras contra el servidor MCP (para revisar a mano)
 python tools/build_notebook.py   # regenerar el notebook después de tocar src/
 npx -y @anthropic-ai/mcpb@2.1.2 pack . extension/atc-padel-mcp.mcpb   # regenerar la extensión
 ```
 
 ## Limitaciones
 
+- Los clubes publican turnos con hasta 7 días de anticipación.
 - La API no es pública ni documentada: si ATC la cambia, esto se rompe.
 - Solo Argentina y, en las zonas predefinidas, AMBA. Otras ciudades funcionan buscando por localidad.
 - Los turnos que cruzan la medianoche se consultan con la fecha del día siguiente.

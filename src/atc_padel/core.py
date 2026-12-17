@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import re
 import threading
 import time
@@ -58,7 +59,8 @@ __all__ = [
 
 log = logging.getLogger("atc_padel")
 
-API_BASE = "https://atcsports.io/api/v3"
+#: Se puede cambiar con la variable de entorno ATC_API_BASE (sirve para pruebas).
+API_BASE = os.environ.get("ATC_API_BASE", "https://atcsports.io/api/v3")
 WEB_BASE = "https://atcsports.com.ar"
 TZ = ZoneInfo("America/Argentina/Buenos_Aires")
 USER_AGENT = (
@@ -66,11 +68,19 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 )
 
-#: Deportes de ATC (id interno). Pádel es 7.
-DEPORTES = {"padel": 7, "futbol": 1, "tenis": 2}
+#: Deportes de ATC (id interno). La API no publica el catálogo: los ids se dedujeron de los
+#: nombres de las canchas que devuelve cada uno (relevado en diciembre de 2026).
+DEPORTES = {
+    "padel": 7, "tenis": 8, "squash": 9,
+    "futbol 5": 2, "futbol 6": 15, "futbol 7": 3, "futbol 8": 13, "futbol 9": 4, "futbol 11": 5,
+}
+_ALIAS_DEPORTE = {"futbol": "futbol 5", "fulbito": "futbol 5", "paddle": "padel", "padle": "padel",
+                  "tennis": "tenis"}
 #: Duraciones que devuelve la API para pádel (minutos).
 DURACIONES = (60, 90, 120, 30)
 TIPOS_CANCHA = ("indistinto", "cubierta", "descubierta")
+#: Días hacia adelante con turnos publicados (relevado en diciembre de 2026: hoy + 7).
+DIAS_PUBLICADOS = 7
 #: Semiancho de la ventana horaria del endpoint de búsqueda (minutos).
 SEMIVENTANA_MIN = 90
 
@@ -96,7 +106,7 @@ def normalizar_hora(valor: Any) -> int:
     """Convierte una hora a minutos desde la medianoche.
 
     Acepta ``"19:00"``, ``"19"``, ``"19hs"``, ``"19 hs"``, ``"19.30"``,
-    ``"19h30"``, ``"7pm"``, ``"7:30 p.m."``, ``datetime.time`` o un entero (hora).
+    ``"19h30"``, ``"1930"``, ``"7pm"``, ``"7:30 p.m."``, ``datetime.time`` o un número (hora).
     """
     if valor is None or valor == "":
         raise ValueError("hora vacía")
@@ -105,6 +115,8 @@ def normalizar_hora(valor: Any) -> int:
     if isinstance(valor, (int, float)) and not isinstance(valor, bool):
         h = int(valor)
         m = round((float(valor) - h) * 60)
+    elif m4 := re.fullmatch(r"\s*(\d{1,2})(\d{2})\s*(?:hs?|hrs?)?\.?\s*", str(valor), re.IGNORECASE):
+        h, m = int(m4.group(1)), int(m4.group(2))  # "1930", "930hs"
     else:
         m_ = _HORA_RE.match(str(valor))
         if not m_:
@@ -124,12 +136,27 @@ def formatear_hora(minutos: int) -> str:
     return f"{minutos // 60:02d}:{minutos % 60:02d}"
 
 
+def ahora() -> datetime:
+    """Fecha y hora actuales en Argentina."""
+    return datetime.now(TZ)
+
+
 def hoy() -> date:
-    return datetime.now(TZ).date()
+    return ahora().date()
+
+
+_DIAS = {"lunes": 0, "martes": 1, "miercoles": 2, "jueves": 3, "viernes": 4, "sabado": 5, "domingo": 6}
+_FECHA_NUM = re.compile(r"(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2}|\d{4}))?")
 
 
 def parsear_fecha(valor: Any = None) -> date:
-    """``None``/``"hoy"`` → hoy (hora de Argentina); ``"mañana"``; ``YYYY-MM-DD``; ``DD/MM/YYYY``; ``DD/MM``."""
+    """Convierte una fecha.
+
+    Acepta ``None``/``"hoy"`` (hoy en Argentina), ``"mañana"``, ``"pasado mañana"``, un día de la
+    semana (``"sábado"``, ``"el viernes"``, ``"el próximo lunes"``: el próximo que caiga, hoy
+    incluido salvo con «próximo»), ``AAAA-MM-DD`` (con o sin hora), ``DD/MM/AAAA``,
+    ``DD/MM/AA``, ``DD-MM-AAAA`` y ``DD/MM`` (este año, o el que viene si ya pasó).
+    """
     if valor is None or (isinstance(valor, str) and valor.strip() == ""):
         return hoy()
     if isinstance(valor, datetime):
@@ -139,20 +166,33 @@ def parsear_fecha(valor: Any = None) -> date:
     s = normalizar_texto(valor)
     if s == "hoy":
         return hoy()
-    if s in ("manana", "mañana"):
+    if s == "manana":
         return hoy() + timedelta(days=1)
-    if s in ("pasado manana", "pasado mañana"):
+    if s == "pasado manana":
         return hoy() + timedelta(days=2)
-    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
-        try:
-            return datetime.strptime(s, fmt).date()
-        except ValueError:
-            pass
-    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})", s)
-    if m:
-        d = date(hoy().year, int(m.group(2)), int(m.group(1)))
-        return d if d >= hoy() else date(d.year + 1, d.month, d.day)
-    raise ValueError(f"fecha no reconocida: {valor!r} (usá AAAA-MM-DD, DD/MM/AAAA, 'hoy' o 'mañana')")
+    dia = re.sub(r"^(el |la |este |esta )?(proximo |que viene )?", "", s).removesuffix(" que viene")
+    if dia in _DIAS:
+        delta = (_DIAS[dia] - hoy().weekday()) % 7
+        if delta == 0 and ("proximo" in s or "que viene" in s):
+            delta = 7
+        return hoy() + timedelta(days=delta)
+    if m := re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})(?:[t ]\d{1,2}:\d{2}.*)?", s):
+        a, me, d = (int(x) for x in m.groups())
+    elif m := _FECHA_NUM.fullmatch(s):
+        d, me = int(m.group(1)), int(m.group(2))
+        a = int(m.group(3)) if m.group(3) else None
+        if a is not None and a < 100:
+            a += 2000
+    else:
+        raise ValueError(f"fecha no reconocida: {valor!r} (usá AAAA-MM-DD, DD/MM, un día de la semana, "
+                         "'hoy' o 'mañana')")
+    try:
+        if a is None:
+            f = date(hoy().year, me, d)
+            return f if f >= hoy() else date(f.year + 1, me, d)
+        return date(a, me, d)
+    except ValueError:
+        raise ValueError(f"fecha inválida: {valor!r} (ese día no existe)") from None
 
 
 def _normalizar_tipo(tipo: str | None) -> str:
@@ -167,9 +207,10 @@ def _normalizar_tipo(tipo: str | None) -> str:
 
 
 def _sport_id(deporte: str | int) -> int:
-    if isinstance(deporte, int):
+    if isinstance(deporte, int) and not isinstance(deporte, bool):
         return deporte
-    k = normalizar_texto(deporte)
+    k = re.sub(r"^(?:futbol|f)\s*(\d+)$", r"futbol \1", normalizar_texto(deporte))
+    k = _ALIAS_DEPORTE.get(k, k)
     if k not in DEPORTES:
         raise ValueError(f"deporte no soportado: {deporte!r} (opciones: {', '.join(DEPORTES)})")
     return DEPORTES[k]
@@ -250,7 +291,7 @@ class ATCClient:
                 ultimo_error = e
                 if intento < self.reintentos:
                     time.sleep(1.5 * (2 ** intento))
-        raise ATCError(f"falló GET {path} {params}: {ultimo_error}")
+        raise ATCError(f"no se pudo consultar {path}: {ultimo_error}")
 
     # --- endpoints -------------------------------------------------------
     def sugerir_localidades(self, texto: str, pais: str = "AR") -> list[dict]:
@@ -262,7 +303,16 @@ class ATCClient:
                         {"date_time": dt, "sport_id": sport_id, "geohash_9": geohash_9}).get("sportclubs", [])
 
     def disponibilidad(self, club_id: str | int, fecha: date) -> dict:
-        return self.get(f"availability/sportclubs/{club_id}", {"date": fecha.isoformat()})
+        cid = str(club_id).strip()
+        if not cid.isdigit():
+            raise ValueError(f"club_id inválido: {club_id!r}. Es el número de id del club "
+                             "(lo devuelven buscar_clubes y buscar_turnos), no el nombre.")
+        try:
+            return self.get(f"availability/sportclubs/{cid}", {"date": fecha.isoformat()})
+        except ATCError as e:
+            if str(e).startswith("404"):
+                raise ValueError(f"no existe un club con id {cid}") from None
+            raise
 
 
 # ---------------------------------------------------------------------------
@@ -376,8 +426,12 @@ class ResultadoBusqueda:
         if not self.clubes_consultados:
             return base + "no se encontró ningún club en la zona (revisá la zona o la localidad)."
         if not self.turnos:
-            return base + (f"se consultaron {r['clubes_consultados']} clubes y ninguno tiene turnos "
-                           "libres con esos filtros.")
+            msg = (f"se consultaron {r['clubes_consultados']} clubes y ninguno tiene turnos "
+                   "libres con esos filtros.")
+            if date.fromisoformat(p["fecha"]) > hoy() + timedelta(days=DIAS_PUBLICADOS):
+                msg += (f" Ojo: los clubes suelen publicar turnos con hasta {DIAS_PUBLICADOS} días de "
+                        "anticipación, así que para esa fecha probablemente todavía no hay nada cargado.")
+            return base + msg
         return base + (f"{r['turnos_encontrados']} turnos en {r['clubes_con_disponibilidad']} de "
                        f"{r['clubes_consultados']} clubes consultados.")
 
@@ -411,21 +465,50 @@ def resolver_zona(zona: str | Zona, client: ATCClient | None = None,
     """
     if isinstance(zona, Zona):
         return zona
+    if not str(zona).strip():
+        raise ValueError(f"falta la zona. Zonas predefinidas: {', '.join(ZONAS)}; o una localidad/barrio.")
+    radio = None
+    if radio_km is not None:
+        radio = float(radio_km)
+        if radio <= 0:
+            raise ValueError("radio_km tiene que ser mayor que 0")
+        radio = min(radio, RADIO_BUSCADOR_KM)
     clave = normalizar_texto(zona)
     nombre = _ALIAS.get(clave) or next((n for n in ZONAS if normalizar_texto(n) == clave), None)
-    if nombre and radio_km is None:
+    if nombre:
         z = ZONAS[nombre]
-        return Zona(nombre, dict(z["centros"]), {normalizar_texto(x) for x in z["localidades"]})
+        if radio is None:
+            return Zona(nombre, dict(z["centros"]), {normalizar_texto(x) for x in z["localidades"]})
+        centro, gh = next(iter(z["centros"].items()))
+        return Zona(f"{centro} ({nombre}), radio {radio:g} km", {centro: gh},
+                    radio_km=radio, centro_latlng=_geohash_a_latlng(gh))
     client = client or ATCClient()
     sugerencias = client.sugerir_localidades(zona)
     if not sugerencias:
         raise ValueError(f"no se encontró la zona o localidad {zona!r}. Zonas: {', '.join(ZONAS)}")
-    s = sugerencias[0]
-    radio = float(radio_km if radio_km is not None else 5.0)
-    radio = min(radio, RADIO_BUSCADOR_KM)
+    s = _elegir_sugerencia(sugerencias, clave)
+    radio = radio if radio is not None else 5.0
     lat, lng = _geohash_a_latlng(s["geohash_9"])
     return Zona(s.get("description") or zona, {s.get("main_text") or zona: s["geohash_9"]},
                 radio_km=radio, centro_latlng=(lat, lng))
+
+
+def _elegir_sugerencia(sugerencias: list[dict], clave: str) -> dict:
+    """Elige la localidad entre las que sugiere ATC.
+
+    Prioridad: la que coincide con lo escrito incluida la provincia («San Martín, Mendoza»), el
+    nombre exacto, y que esté en el AMBA (ATC devuelve primero «San Martín de los Andes» para
+    «San Martín»). Ante empate, el orden de ATC.
+    """
+    amba = ("provincia de buenos aires", "ciudad autonoma de buenos aires")
+
+    def puntaje(s: dict) -> tuple[bool, bool, bool]:
+        desc = normalizar_texto(s.get("description") or "")
+        return ("," in clave and desc.startswith(clave),
+                normalizar_texto(s.get("main_text") or "") == clave.split(",")[0].strip(),
+                any(a in desc for a in amba))
+
+    return max(sugerencias, key=puntaje)
 
 
 _BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz"
@@ -462,18 +545,28 @@ def _ventanas(desde: int, hasta: int) -> list[int]:
         t += paso
 
 
+_SIN_CONEXION = ("No se pudo consultar ATC Sports (atcsports.io): puede ser un problema de conexión "
+                 "o que el servicio no esté respondiendo. Probá de nuevo en unos minutos.")
+
+
 def _consultar_zona(client: ATCClient, zona: Zona, fecha: date, horas: Iterable[int],
                     sport_id: int, errores: list[str]) -> dict[str, dict]:
     """Llama al buscador desde cada centro y hora. Devuelve {club_id: club_api (slots acumulados)}."""
     clubes: dict[str, dict] = {}
+    exitos = 0
     for hora in horas:
         for nombre_centro, gh in zona.centros.items():
             try:
                 lista = client.buscar_cerca(gh, fecha, hora, sport_id)
+                exitos += 1
             except Exception as e:  # noqa: BLE001 - se loguea y se sigue
                 msg = f"búsqueda desde {nombre_centro} a las {formatear_hora(hora)}: {e}"
                 log.warning(msg)
                 errores.append(msg)
+                if not exitos:
+                    # Si la primera consulta falla (con sus reintentos), la API no responde: no
+                    # tiene sentido esperar a que fallen todas las demás.
+                    raise ATCError(_SIN_CONEXION + f" Detalle: {e}") from None
                 continue
             for c in lista:
                 cid = str(c["id"])
@@ -495,7 +588,7 @@ def obtener_clubes_por_zona(zona: str | Zona, fecha: Any = None, deporte: str | 
     errores: list[str] = []
     crudos = _consultar_zona(client, z, parsear_fecha(fecha), [12 * 60], _sport_id(deporte), errores)
     if errores and not crudos:
-        raise ATCError("; ".join(errores))
+        raise ATCError(_SIN_CONEXION + " Detalle: " + errores[0])
     return _separar_por_zona(crudos, z)
 
 
@@ -592,6 +685,30 @@ def filtrar_turnos(turnos: Iterable[Turno], fecha: date, desde: int, hasta: int,
     return out
 
 
+def _chequear_no_paso(f: date, hasta_min: int) -> None:
+    """Error claro si la fecha (u hora de hoy) ya pasó, en vez de «no hay turnos»."""
+    ya = ahora()
+    if f < ya.date():
+        raise ValueError(f"la fecha {f:%d/%m/%Y} ya pasó (hoy es {ya:%d/%m/%Y} en Argentina)")
+    if f == ya.date() and hasta_min < ya.hour * 60 + ya.minute:
+        raise ValueError(f"ese horario de hoy ya pasó: en Argentina son las {ya:%H:%M}")
+
+
+def _normalizar_duracion(duracion_min: Any) -> int | None:
+    if duracion_min in (None, "", 0, "0"):
+        return None
+    if isinstance(duracion_min, str) and normalizar_texto(duracion_min) in ("cualquiera", "indistinto",
+                                                                             "todas"):
+        return None
+    try:
+        d = int(float(str(duracion_min).lower().replace("min", "").strip()))
+    except ValueError:
+        raise ValueError(f"duración no reconocida: {duracion_min!r} (minutos, p. ej. 60, 90 o 120)") from None
+    if not 0 < d <= 600:
+        raise ValueError(f"duración fuera de rango: {duracion_min!r} (minutos, p. ej. 60, 90 o 120)")
+    return d
+
+
 def buscar_turnos(zona: str | Zona = "GBA Oeste", fecha: Any = None, hora_desde: Any = "19:00",
                   hora_hasta: Any = None, duracion_min: int | None = 90,
                   tipo_cancha: str = "indistinto", deporte: str | int = "padel",
@@ -612,13 +729,12 @@ def buscar_turnos(zona: str | Zona = "GBA Oeste", fecha: Any = None, hora_desde:
     desde = normalizar_hora(hora_desde)
     hasta = normalizar_hora(hora_hasta) if hora_hasta not in (None, "") else desde
     if hasta < desde:
-        raise ValueError("hora_hasta tiene que ser posterior a hora_desde")
+        raise ValueError("hora_hasta tiene que ser posterior a hora_desde. Para un rango que cruza la "
+                         "medianoche hacé dos búsquedas: hasta las 24 de ese día y desde las 0 del siguiente.")
+    _chequear_no_paso(f, hasta)
     tipo = _normalizar_tipo(tipo_cancha)
     sport_id = _sport_id(deporte)
-    if duracion_min not in (None, "", 0):
-        duracion_min = int(duracion_min)
-    else:
-        duracion_min = None
+    duracion_min = _normalizar_duracion(duracion_min)
     z = resolver_zona(zona, client, radio_km)
     errores: list[str] = []
 
@@ -663,4 +779,6 @@ def a_dataframe(resultado: ResultadoBusqueda | Iterable[Turno]):
     df = pd.DataFrame([t.a_dict() for t in turnos], columns=COLUMNAS + ["club_id", "cancha_id",
                                                                         "superficie", "iluminacion"])
     df = df[COLUMNAS + ["superficie", "club_id", "cancha_id"]]
-    return df.sort_values(["fecha", "hora_inicio", "club", "cancha"], kind="stable").reset_index(drop=True)
+    df["_club"] = df["club"].map(normalizar_texto)
+    df = df.sort_values(["fecha", "hora_inicio", "_club", "cancha"], kind="stable")
+    return df.drop(columns="_club").reset_index(drop=True)
