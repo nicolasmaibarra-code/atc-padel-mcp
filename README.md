@@ -150,6 +150,7 @@ servidor MCP y `User-Agent` de navegador normal. `robots.txt` de ambos dominios 
 uv venv && uv pip install -e ".[dev]"
 pytest                    # tests offline con respuestas grabadas de la API
 pytest -m online          # un test contra la API real
+python tools/validar_mcp.py --completo   # levanta el servidor MCP por stdio y prueba las 4 herramientas contra la API real
 python tools/build_notebook.py   # regenerar el notebook después de tocar src/
 npx -y @anthropic-ai/mcpb@2.1.2 pack . extension/atc-padel-mcp.mcpb   # regenerar la extensión
 ```

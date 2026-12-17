@@ -1,0 +1,195 @@
+"""Validación de punta a punta del servidor MCP contra la API real de ATC.
+
+Levanta el servidor como subproceso por stdio (igual que Claude Desktop), hace el
+handshake MCP y llama a cada herramienta con consultas reales, verificando que las
+respuestas sean coherentes con los parámetros pedidos.
+
+Uso:
+    python tools/validar_mcp.py                 # servidor local (src/server.py, como la extensión .mcpb)
+    python tools/validar_mcp.py --modo uvx      # instalado desde GitHub con uvx (como el instalador)
+    python tools/validar_mcp.py --completo      # además prueba las 4 zonas predefinidas
+
+Hace unas 20 llamadas a la API, secuenciales y con pausas. Sale con código 0 si todo pasa.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+from mcp.client.session import ClientSession
+from mcp.client.stdio import StdioServerParameters, stdio_client
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from atc_padel.core import normalizar_texto
+
+RAIZ = Path(__file__).resolve().parent.parent
+HERRAMIENTAS = {"buscar_turnos", "disponibilidad_club", "buscar_clubes", "listar_zonas"}
+REPO = "git+https://github.com/nicolasmaibarra-code/atc-padel-mcp"
+
+
+class Validador:
+    def __init__(self) -> None:
+        self.ok = 0
+        self.fallas: list[str] = []
+
+    def check(self, cond: bool, desc: str, detalle: str = "") -> bool:
+        if cond:
+            self.ok += 1
+            print(f"  OK    {desc}")
+        else:
+            self.fallas.append(desc)
+            print(f"  FALLA {desc}" + (f" -> {detalle}" if detalle else ""))
+        return cond
+
+
+def _datos(res) -> dict:
+    """Saca el dict de la respuesta (structured content o, si no, el texto JSON)."""
+    sc = getattr(res, "structured_content", None) or getattr(res, "structuredContent", None)
+    if isinstance(sc, dict):
+        return sc.get("result", sc) if set(sc) == {"result"} else sc
+    for c in res.content:
+        if getattr(c, "type", "") == "text":
+            try:
+                return json.loads(c.text)
+            except json.JSONDecodeError:
+                return {"_texto": c.text}
+    return {}
+
+
+def _min(h: str) -> int:
+    hh, mm = h.split(":")[:2]
+    return int(hh) * 60 + int(mm)
+
+
+# El cliente MCP arranca el servidor con un entorno mínimo; se le pasa el entorno completo para
+# conservar proxies y certificados (REQUESTS_CA_BUNDLE, SSL_CERT_FILE, HTTPS_PROXY) si los hay.
+_ENV = dict(os.environ)
+
+
+def _params(modo: str) -> StdioServerParameters:
+    if modo == "uvx":
+        return StdioServerParameters(command="uvx", args=["--from", REPO, "atc-padel-mcp"], env=_ENV)
+    return StdioServerParameters(command=sys.executable, args=[str(RAIZ / "src" / "server.py")],
+                                 cwd=str(RAIZ), env=_ENV)
+
+
+async def validar(modo: str, completo: bool) -> Validador:
+    v = Validador()
+    t0 = time.monotonic()
+    async with stdio_client(_params(modo)) as streams:
+        read, write = streams[0], streams[1]
+        async with ClientSession(read, write, read_timeout_seconds=180) as s:
+            print("\n[1] Handshake")
+            init = await s.initialize()
+            info = init.server_info if hasattr(init, "server_info") else init.serverInfo
+            v.check(info.name == "atc-padel", f"nombre del servidor = {info.name}")
+            v.check(bool(info.version), f"versión informada = {info.version}")
+            v.check(bool(init.instructions), "trae instrucciones para el modelo")
+
+            print("\n[2] Herramientas expuestas")
+            tools = {t.name: t for t in (await s.list_tools()).tools}
+            v.check(set(tools) == HERRAMIENTAS, f"las 4 herramientas: {sorted(tools)}")
+            for t in tools.values():
+                ann = t.annotations
+                ro = getattr(ann, "read_only_hint", None) if ann else None
+                ro = ro if ro is not None else (getattr(ann, "readOnlyHint", None) if ann else None)
+                v.check(ro is True, f"{t.name}: marcada como solo lectura")
+                v.check(bool(t.description), f"{t.name}: tiene descripción")
+
+            print("\n[3] listar_zonas")
+            z = _datos(await s.call_tool("listar_zonas", {}))
+            nombres = [x.get("nombre", x) if isinstance(x, dict) else x for x in z.get("zonas", [])]
+            v.check(len(nombres) >= 4, f"devuelve las zonas predefinidas ({len(nombres)})", str(z)[:200])
+
+            print("\n[4] buscar_clubes (GBA Oeste)")
+            c = _datos(await s.call_tool("buscar_clubes", {"zona": "GBA Oeste"}))
+            clubes = c.get("clubes", [])
+            v.check("error" not in c, "sin error", str(c.get("error")))
+            v.check(c.get("cantidad", 0) >= 10, f"encuentra clubes ({c.get('cantidad')})")
+            v.check(all(x.get("id") and x.get("link", "").startswith("https://") for x in clubes),
+                    "todos con id y link https")
+            por_nombre = {x["nombre"]: x["id"] for x in clubes}
+
+            print("\n[5] buscar_turnos: mañana 19:00, GBA Oeste, 90 min")
+            b = _datos(await s.call_tool("buscar_turnos", {
+                "zona": "GBA Oeste", "fecha": "mañana", "hora_desde": "19:00", "duracion_min": 90}))
+            turnos = b.get("turnos", [])
+            v.check("error" not in b, "sin error", str(b.get("error")))
+            print(f"        {b.get('mensaje')}")
+            v.check(b.get("resumen", {}).get("clubes_consultados", 0) >= 10, "consulta los clubes de la zona")
+            v.check(len(turnos) > 0, f"encuentra turnos ({len(turnos)})")
+            v.check(bool(turnos) and all(t["hora_inicio"].startswith("19:00") for t in turnos), "todos empiezan a las 19:00")
+            v.check(all(t["duracion_min"] == 90 for t in turnos), "todos duran 90 min")
+            v.check(all(t.get("precio") is None or t["precio"] > 0 for t in turnos), "precios positivos")
+            v.check(all(t["link"].startswith("https://") for t in turnos), "todos con link")
+            orden = [(t["hora_inicio"], normalizar_texto(t["club"])) for t in turnos]
+            v.check(orden == sorted(orden), "ordenados por hora y club (sin distinguir mayúsculas ni tildes)")
+            v.check(not b.get("errores"), "sin errores parciales de la API", str(b.get("errores"))[:200])
+
+            print("\n[6] buscar_turnos: rango 18-21, cubierta, por localidad (Ramos Mejía)")
+            r = _datos(await s.call_tool("buscar_turnos", {
+                "zona": "Ramos Mejía", "fecha": "mañana", "hora_desde": "18", "hora_hasta": "21",
+                "duracion_min": None, "tipo_cancha": "cubierta"}))
+            tr = r.get("turnos", [])
+            v.check("error" not in r, "sin error", str(r.get("error")))
+            print(f"        {r.get('mensaje')}")
+            v.check(bool(tr) and all(t["tipo"] == "Cubierta" for t in tr), f"todas cubiertas ({len(tr)} turnos)")
+            v.check(all(18 * 60 <= _min(t["hora_inicio"]) <= 21 * 60 for t in tr), "todas empiezan entre 18 y 21")
+
+            print("\n[7] disponibilidad_club (cruce con el paso 5)")
+            muestra = next((t for t in turnos if t["club"] in por_nombre), None)
+            if v.check(muestra is not None, "hay un turno del paso 5 con club identificable"):
+                d = _datos(await s.call_tool("disponibilidad_club", {
+                    "club_id": por_nombre[muestra["club"]], "fecha": "mañana"}))
+                v.check("error" not in d, f"sin error ({muestra['club']})", str(d.get("error")))
+                v.check(d.get("club", {}).get("nombre") == muestra["club"], "devuelve el club pedido")
+                dia = d.get("turnos", [])
+                v.check(len(dia) >= 1, f"trae el día completo ({len(dia)} turnos)")
+                hit = any(t["cancha"] == muestra["cancha"] and t["hora_inicio"] == muestra["hora_inicio"]
+                          and t["duracion_min"] == 90 for t in dia)
+                v.check(hit, f"el turno {muestra['hora_inicio']} {muestra['cancha']} figura en el día del club")
+
+            print("\n[8] Manejo de errores")
+            e1 = _datos(await s.call_tool("buscar_turnos", {"zona": "GBA Oeste", "fecha": "30/02"}))
+            v.check("error" in e1, "fecha inválida -> mensaje de error, no se cae", str(e1)[:150])
+            e2 = await s.call_tool("buscar_turnos", {"zona": "GBA Oeste", "duracion_min": 45})
+            v.check(bool(getattr(e2, "is_error", getattr(e2, "isError", False))),
+                    "duración fuera de 30/60/90/120 -> rechazada por el esquema")
+            e3 = _datos(await s.call_tool("disponibilidad_club", {"club_id": "no-existe-123", "fecha": "hoy"}))
+            v.check("error" in e3 or not e3.get("turnos"), "club inexistente -> error o vacío", str(e3)[:150])
+            z2 = _datos(await s.call_tool("listar_zonas", {}))
+            v.check(bool(z2.get("zonas")), "el servidor sigue respondiendo después de los errores")
+
+            if completo:
+                print("\n[9] Zonas predefinidas (mañana 20:00, cualquier duración)")
+                for zona in ("GBA Norte", "GBA Sur", "CABA"):
+                    q = _datos(await s.call_tool("buscar_turnos", {
+                        "zona": zona, "fecha": "mañana", "hora_desde": "20:00", "duracion_min": None}))
+                    v.check("error" not in q and q.get("resumen", {}).get("clubes_consultados", 0) > 0,
+                            f"{zona}: {q.get('mensaje') or q.get('error')}")
+
+    print(f"\nTiempo total: {time.monotonic() - t0:.0f} s")
+    return v
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--modo", choices=["local", "uvx"], default="local")
+    ap.add_argument("--completo", action="store_true")
+    a = ap.parse_args()
+    print(f"Validando servidor MCP atc-padel (modo {a.modo})")
+    v = asyncio.run(validar(a.modo, a.completo))
+    print(f"\nResultado: {v.ok} OK, {len(v.fallas)} fallas")
+    for f in v.fallas:
+        print(f"  - {f}")
+    return 1 if v.fallas else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
