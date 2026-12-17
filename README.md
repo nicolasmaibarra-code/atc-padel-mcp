@@ -1,6 +1,6 @@
 # atc-padel-mcp
 
-Consultá turnos libres de pádel en [ATC Sports](https://atcsports.com.ar/) (Alquilá Tu Cancha) sin
+Consultá turnos libres de pádel, tenis, fútbol y cualquier otro deporte de [ATC Sports](https://atcsports.com.ar/) (Alquilá Tu Cancha) sin
 entrar club por club. Hay tres formas de usarlo:
 
 - **Servidor MCP** para Claude (Desktop o Claude Code): le pedís *«quiero jugar mañana a las 19 en zona
@@ -91,8 +91,11 @@ claude mcp add atc-padel -- uvx --from git+https://github.com/nicolasmaibarra-co
 | `disponibilidad_club` | Todo el día de un club, por cancha. |
 | `buscar_clubes` | Clubes de una zona (id, dirección, link), con filtro por nombre. |
 | `listar_zonas` | Zonas predefinidas y sus localidades. |
+| `listar_deportes` | Deportes de ATC y su duración de turno habitual. |
 
-Deportes: pádel (por defecto), tenis, squash y fútbol 5 a 11. Fechas: «hoy», «mañana», «sábado», AAAA-MM-DD o DD/MM.
+Deportes: todos los de ATC (31): pádel (por defecto), pádel single, tenis, squash, pickleball, beach tenis, padbol, ping pong, frontón, fútbol (4 a 11, o «fútbol» para todos los tipos), fútgolf, futvóley, básquet (3vs3, 5vs5), vóley, beach volley, hockey, handball, golf virtual, natación, surf y patinaje. Si no se indica duración se usa la habitual del deporte (pádel 90 min, tenis y fútbol 60).
+
+Fechas: «hoy», «mañana», «sábado», AAAA-MM-DD o DD/MM.
 
 `zona` acepta `GBA Oeste`, `GBA Norte`, `GBA Sur`, `CABA` (o «zona oeste», «capital»…) o cualquier
 localidad o barrio («Castelar», «Palermo»), que se busca en un radio (`radio_km`, 5 km por defecto).
@@ -101,6 +104,8 @@ Ejemplos de pedidos:
 
 - «¿Qué canchas de pádel hay libres mañana a las 19 en zona oeste, 90 minutos?»
 - «Buscame algo cubierto en Ramos Mejía el sábado entre las 18 y las 21.»
+- «¿Hay canchas de fútbol 5 libres hoy a las 21 en Palermo?»
+- «Tenis mañana a la mañana en zona norte.»
 - «¿Qué turnos le quedan hoy a PadelHaus después de las 20?»
 
 ## Notebook de Colab

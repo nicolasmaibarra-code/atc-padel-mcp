@@ -1,7 +1,7 @@
 """Genera notebooks/atc_padel_colab.ipynb a partir del código del paquete.
 
 El notebook es autocontenido (no instala el paquete): la celda «Código» es una copia
-de src/atc_padel/zonas.py + core.py. Correr después de cambiar el paquete:
+de src/atc_padel/zonas.py + deportes.py + core.py. Correr después de cambiar el paquete:
 
     python tools/build_notebook.py
 """
@@ -19,7 +19,7 @@ SALIDA = RAIZ / "notebooks" / "atc_padel_colab.ipynb"
 
 def _codigo_embebido() -> str:
     partes = []
-    for nombre in ("zonas.py", "core.py"):
+    for nombre in ("zonas.py", "deportes.py", "core.py"):
         txt = (SRC / nombre).read_text(encoding="utf-8")
         txt = re.sub(r"^from __future__ import annotations\n", "", txt, flags=re.MULTILINE)
         txt = re.sub(r"^from \.\w+ import .*\n", "", txt, flags=re.MULTILINE)
@@ -42,7 +42,7 @@ def code(texto: str, form: bool = False) -> dict:
 
 
 INTRO = """
-# Turnos libres de pádel en ATC Sports
+# Turnos libres de pádel y otros deportes en ATC Sports
 
 Consulta [atcsports.com.ar](https://atcsports.com.ar/) y lista **todas** las canchas libres de una zona
 según los filtros, sin entrar club por club.
@@ -56,7 +56,8 @@ La disponibilidad cambia en tiempo real.
 
 PARAMS = """
 # @title Parámetros de búsqueda
-DEPORTE = "Padel"  # @param ["Padel"]
+# Deporte: elegí de la lista o escribí otro de ATC (p. ej. "Fútbol 7", "Básquet 3vs3", "Padbol")
+DEPORTE = "Pádel"  # @param ["Pádel", "Tenis", "Fútbol", "Fútbol 5", "Fútbol 7", "Squash", "Pickleball", "Básquet", "Vóley", "Hockey", "Ping pong", "Pádel single"] {allow-input: true}
 # Zona predefinida, o escribí una localidad o barrio (p. ej. "Castelar", "Palermo")
 ZONA = "GBA Oeste"  # @param ["GBA Oeste", "GBA Norte", "GBA Sur", "CABA"] {allow-input: true}
 # Solo si ZONA es una localidad: radio de búsqueda alrededor de ella
@@ -68,7 +69,8 @@ HORA_DESDE = "19:00"  # @param {type:"string"}
 # Vacío = hora exacta. Con valor = rango de hora de INICIO (p. ej. 18:00 a 21:00)
 HORA_HASTA = ""  # @param {type:"string"}
 TIPO_CANCHA = "Indistinto"  # @param ["Indistinto", "Cubierta", "Descubierta"]
-DURACION_MIN = "90"  # @param ["60", "90", "120", "30", "Cualquiera"]
+# "Habitual" = la duración típica del deporte (pádel 90, tenis y fútbol 60...)
+DURACION_MIN = "Habitual"  # @param ["Habitual", "60", "90", "120", "30", "Cualquiera"]
 # rapido: buscador por zona (pocas llamadas). detallado: una llamada por club (más lento).
 MODO = "rapido"  # @param ["rapido", "detallado"]
 EXPORTAR_CSV = False  # @param {type:"boolean"}
@@ -90,7 +92,7 @@ Para consultar disponibilidad no hace falta login, token ni cookies: alcanza con
 
 | Filtro | Cómo se aplica |
 |---|---|
-| Deporte | `sport_id` (pádel = 7). Además se descartan canchas de otros deportes del mismo club. |
+| Deporte | `sport_id` (pádel = 7, tenis = 8...; catálogo en `deportes.py`). «Fútbol» y «Básquet» son categorías: se consulta cada tipo (fútbol 4 a 11, básquet 3vs3 y 5vs5). Se descartan canchas de otros deportes del mismo club. |
 | Zona | ATC no tiene un catálogo de zonas: busca por punto + radio. Cada zona predefinida tiene varios **centros** (geohash) y una **lista de localidades**; un club entra si su localidad (`location.zone.name`) está en la lista. Si escribís una localidad, se resuelve con `/zones/suggestions` y se filtra por distancia (`RADIO_KM`). Los clubes con localidades que no figuran en ninguna zona se informan al final para poder agregarlas. |
 | Fecha y horario | La fecha va en `date_time`. Como la ventana es de ±90 min, un rango largo se cubre con varias consultas. Se filtra por **hora de inicio** dentro de [desde, hasta]. |
 | Cubierta | Es un atributo **de cada cancha** (`is_roofed`), no del club: un club puede tener canchas de los dos tipos. |
@@ -115,7 +117,7 @@ resultado = buscar_turnos(
     fecha=FECHA,
     hora_desde=HORA_DESDE,
     hora_hasta=HORA_HASTA or None,
-    duracion_min=None if DURACION_MIN == "Cualquiera" else int(DURACION_MIN),
+    duracion_min={"Cualquiera": None, "Habitual": "auto"}.get(DURACION_MIN, DURACION_MIN),
     tipo_cancha=TIPO_CANCHA,
     deporte=DEPORTE,
     modo=MODO,

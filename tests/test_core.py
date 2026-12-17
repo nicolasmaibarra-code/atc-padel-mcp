@@ -111,10 +111,69 @@ def test_rango_que_cruza_medianoche():
         buscar_turnos("GBA Oeste", FECHA, "22", "1", client=FakeClient())
 
 
-@pytest.mark.parametrize("deporte,sid", [("padel", 7), ("Pádel", 7), ("tenis", 8), ("futbol", 2),
-                                         ("fútbol 5", 2), ("futbol7", 3), ("F11", 5), ("squash", 9)])
+@pytest.mark.parametrize("deporte,sid", [
+    ("padel", 7), ("Pádel", 7), ("paddle", 7), ("tenis", 8), ("fútbol 5", 2), ("futbol7", 3), ("F11", 5),
+    ("squash", 9), ("básquet 3x3", 30), ("Basket 5 vs 5", 6), ("vóley", 10), ("ping-pong", 17),
+    ("tenis de mesa", 17), ("pickleball", 25), ("Pádel single", 28), ("beach tennis", 22), (8, 8),
+])
 def test_deportes(deporte, sid):
     assert core._sport_id(deporte) == sid
+
+
+def test_catalogo_completo_y_sin_duplicados():
+    ids = [d.id for d in core.CATALOGO]
+    assert len(ids) == len(set(ids)) == 31
+    assert core.resolver_deporte("fútbol").ids_api == (29, 2, 15, 3, 13, 4, 16, 5)
+    assert core.resolver_deporte("basquet").ids_api == (30, 6)
+    assert core.resolver_deporte("tenis").ids_api == (8,)
+    with pytest.raises(ValueError, match="Opciones"):
+        core.resolver_deporte("quidditch")
+
+
+class ClientePorDeporte(FakeClient):
+    """Un club con una cancha de cada deporte; el buscador devuelve solo las del sport_id pedido."""
+
+    def __init__(self):
+        super().__init__()
+        self.CANCHAS = {"10": (["2", "15"], True), "11": (["3"], False), "12": (["8"], True),
+                        "13": (["7"], True)}
+        self.pedidos: list[int] = []
+
+    def get(self, path, params=None):
+        if path != "availability/sportclubs":
+            return super().get(path, params)
+        self.llamadas += 1
+        sid = str(params["sport_id"])
+        self.pedidos.append(int(sid))
+        canchas = {k: {"id": k, "name": f"Cancha {k}", "is_roofed": r, "sport_ids": sp}
+                   for k, (sp, r) in self.CANCHAS.items() if sid in sp}
+        if not canchas:
+            return {"sportclubs": []}
+        base = self.busqueda["sportclubs"][0]
+        slots = [{"court_id": k, "start": "2026-12-18T19:00:00-03:00", "duration": 60,
+                  "price": {"cents": 1000000, "currency": "ARS"}} for k in canchas]
+        return {"sportclubs": [{**base, "courts": canchas, "available_slots": slots}]}
+
+
+def test_categoria_futbol_consulta_cada_tipo_y_etiqueta():
+    c = ClientePorDeporte()
+    r = buscar_turnos("GBA Oeste", FECHA, "19", deporte="fútbol", client=c)
+    assert set(c.pedidos) == {29, 2, 15, 3, 13, 4, 16, 5}
+    assert {(t.cancha, t.deporte) for t in r.turnos} == {("Cancha 10", "Fútbol 5"), ("Cancha 11", "Fútbol 7")}
+    assert r.parametros["deporte"] == "Fútbol"
+    assert all("tipoDeporte=" in t.link for t in r.turnos)
+
+
+def test_duracion_auto_usa_la_del_deporte():
+    r = buscar_turnos("GBA Oeste", FECHA, "19", deporte="tenis", client=ClientePorDeporte())
+    assert r.parametros["duracion_min"] == 60 and [t.deporte for t in r.turnos] == ["Tenis"]
+    r2 = buscar_turnos("GBA Oeste", FECHA, "19", deporte="padel", client=ClientePorDeporte())
+    assert r2.parametros["duracion_min"] == 90 and r2.turnos == []  # el slot falso dura 60
+
+
+def test_busqueda_demasiado_grande_da_error_claro():
+    with pytest.raises(ValueError, match="indicá uno"):
+        buscar_turnos("GBA Oeste", FECHA, "0", "24", deporte="fútbol", client=ClientePorDeporte())
 
 
 @pytest.mark.parametrize("dur,esperado", [(90, 90), ("90", 90), ("90 min", 90), (None, None),
@@ -262,7 +321,7 @@ def test_dataframe():
     r = buscar_turnos("GBA Oeste", FECHA, "17:30", "20:30", None, client=FakeClient())
     df = a_dataframe(r)
     assert isinstance(df, pd.DataFrame)
-    assert list(df.columns[:11]) == core.COLUMNAS
+    assert list(df.columns[:len(core.COLUMNAS)]) == core.COLUMNAS
     assert len(df) == len(r.turnos)
 
 

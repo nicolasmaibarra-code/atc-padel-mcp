@@ -93,7 +93,24 @@ CASOS: list[tuple[str, str, str, dict]] = [
     ("club", "buscar_clubes nombre sin coincidencias", C, {"zona": "CABA", "nombre": "zzzzzz"}),
     ("club", "buscar_clubes por localidad", C, {"zona": "Palermo"}),
     ("club", "listar_zonas con argumento extra", Z, {"x": 1}),
+    ("deporte", "listar_deportes", "listar_deportes", {}),
+    ("deporte", "deporte inexistente", B, {"zona": "CABA", "fecha": "mañana", "hora_desde": "20", "deporte": "quidditch"}),
+    ("deporte", "fútbol (todos los tipos) en GBA Oeste", B,
+     {"zona": "GBA Oeste", "fecha": "mañana", "hora_desde": "20", "deporte": "futbol"}),
+    ("deporte", "fútbol todo el día en GBA Oeste (demasiadas consultas)", B,
+     {"zona": "GBA Oeste", "fecha": "mañana", "hora_desde": "0", "hora_hasta": "24", "deporte": "futbol"}),
+    ("deporte", "básquet en un club (disponibilidad_club)", D, {"club_id": "__PRIMER_CLUB__", "fecha": "mañana",
+                                                                "deporte": "basquet"}),
+    ("deporte", "buscar_clubes de tenis en CABA", C, {"zona": "CABA", "deporte": "tenis"}),
 ]
+
+# Cada deporte del catálogo, en CABA mañana de 18 a 21 con la duración habitual.
+sys.path.insert(0, str(RAIZ / "src"))
+from atc_padel.deportes import CATALOGO
+
+CASOS += [("deportes", f"{d.nombre} (CABA, 18 a 21)", B,
+           {"zona": "CABA", "fecha": "mañana", "hora_desde": "18", "hora_hasta": "21", "deporte": d.nombre})
+          for d in CATALOGO]
 
 
 def _resumen(res) -> tuple[str, str]:

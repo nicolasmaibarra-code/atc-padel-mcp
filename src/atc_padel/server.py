@@ -13,7 +13,7 @@ from mcp.types import ToolAnnotations
 
 from . import __version__
 from .core import (
-    DEPORTES,
+    CATALOGO,
     ZONAS,
     ATCClient,
     ATCError,
@@ -25,29 +25,35 @@ from .core import (
     parsear_fecha,
 )
 from .core import buscar_turnos as _buscar_turnos
+from .core import listar_deportes as _listar_deportes
 from .core import listar_zonas as _listar_zonas
 
 logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
 
 INSTRUCCIONES = f"""\
-Consulta turnos libres de canchas (pádel por defecto) en ATC Sports (atcsports.com.ar), Argentina.
+Consulta turnos libres de canchas en ATC Sports (atcsports.com.ar), Argentina: pádel por defecto y
+todos los demás deportes de ATC (tenis, fútbol, squash, básquet, vóley, pickleball, etc.).
 - Para «quiero jugar en X a tal hora» usá `buscar_turnos`. `zona` acepta una zona predefinida
   ({", ".join(ZONAS)}) o el nombre de una localidad/barrio (p. ej. "Castelar"), que se busca en
   un radio `radio_km` (5 km por defecto).
-- Fechas: "hoy", "mañana", AAAA-MM-DD o DD/MM. Horas: "19", "19:30", "19hs", "7pm".
+- Fechas: "hoy", "mañana", "sábado", AAAA-MM-DD o DD/MM. ATC publica turnos hasta 7 días adelante. Horas: "19", "19:30", "19hs", "7pm".
   Si el usuario da un rango ("entre 18 y 21") usá hora_desde y hora_hasta (hora de inicio).
 - Si la localidad que se resolvió (campo `parametros.zona`) no es la que quiso el usuario, repetí la
   búsqueda con «Localidad, Provincia» (p. ej. "San Martín, Mendoza").
-- Deportes: {", ".join(DEPORTES)} ("futbol" = fútbol 5).
-- La duración cambia la disponibilidad y el precio: un club puede ofrecer 60 y 120 min a una
-  hora y no 90. Precios en ARS por turno completo (no por persona).
+- Deportes (parámetro `deporte`): {", ".join(d.nombre for d in CATALOGO)}. «Fútbol» y «Básquet»
+  buscan en todos sus tipos; si el usuario dice «fútbol 5» o «básquet 3vs3», pasá el tipo.
+  Ver `listar_deportes`.
+- Si no se indica duración, se usa la habitual del deporte (pádel 90 min, tenis y fútbol 60…).
+  La duración cambia disponibilidad y precio: un club puede ofrecer 60 y 120 min a una hora y no
+  90; si no hay resultados, probá duracion_min=null (cualquier duración). Precios en ARS por turno
+  completo (no por persona).
 - Mostrá los resultados como tabla: hora, club, localidad, cancha, cubierta/descubierta, precio, link.
 - Esta herramienta no reserva: para reservar el usuario entra al link del club.
 """
 
 mcp = MCPServer(
     name="atc-padel",
-    title="ATC Sports: turnos de pádel",
+    title="ATC Sports: turnos de pádel y otros deportes",
     instructions=INSTRUCCIONES,
     version=__version__,
 )
@@ -77,13 +83,19 @@ def listar_zonas() -> dict:
             "nota": "Cualquier otra localidad se acepta como zona y se busca por radio (radio_km)."}
 
 
+@mcp.tool(title="Listar deportes", annotations=_LECTURA)
+def listar_deportes() -> dict:
+    """Deportes de ATC Sports con su duración de turno habitual; las categorías dicen qué tipos incluyen."""
+    return {"deportes": _listar_deportes()}
+
+
 @mcp.tool(title="Buscar turnos libres", annotations=_LECTURA)
 def buscar_turnos(
     zona: str = "GBA Oeste",
     fecha: str | int = "hoy",
     hora_desde: _HORA = "19:00",
     hora_hasta: _HORA = None,
-    duracion_min: int | str | None = 90,
+    duracion_min: int | str | None = "auto",
     tipo_cancha: str = "indistinto",
     radio_km: float | None = None,
     deporte: str = "padel",
@@ -96,11 +108,13 @@ def buscar_turnos(
         fecha: "hoy", "mañana", "pasado mañana", día de la semana ("sábado"), AAAA-MM-DD o DD/MM.
         hora_desde: hora de inicio buscada ("19", "19:30", "7pm").
         hora_hasta: si se indica, busca turnos que EMPIECEN entre hora_desde y hora_hasta.
-        duracion_min: minutos (60, 90, 120; a veces 30); None = cualquier duración.
+        duracion_min: minutos (60, 90, 120...); "auto" (por defecto) = la habitual del deporte;
+            None = cualquier duración.
         tipo_cancha: "cubierta", "descubierta" o "indistinto".
         radio_km: radio alrededor de la localidad (máx. 20). Si se pasa con una zona
             predefinida, se usa su primer centro.
-        deporte: "padel" (por defecto), "tenis", "squash", "futbol 5" ... "futbol 11".
+        deporte: "padel" (por defecto), "tenis", "futbol", "futbol 5", "squash", "basquet",
+            "voley", "pickleball"... (ver listar_deportes).
         max_resultados: tope de turnos devueltos, 1 a 300 (el resumen cuenta todos).
     """
     max_resultados = max(1, min(int(max_resultados), 300))

@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from atc_padel.core import normalizar_texto
 
 RAIZ = Path(__file__).resolve().parent.parent
-HERRAMIENTAS = {"buscar_turnos", "disponibilidad_club", "buscar_clubes", "listar_zonas"}
+HERRAMIENTAS = {"buscar_turnos", "disponibilidad_club", "buscar_clubes", "listar_zonas", "listar_deportes"}
 REPO = "git+https://github.com/nicolasmaibarra-code/atc-padel-mcp"
 
 
@@ -94,7 +94,7 @@ async def validar(modo: str, completo: bool) -> Validador:
 
             print("\n[2] Herramientas expuestas")
             tools = {t.name: t for t in (await s.list_tools()).tools}
-            v.check(set(tools) == HERRAMIENTAS, f"las 4 herramientas: {sorted(tools)}")
+            v.check(set(tools) == HERRAMIENTAS, f"las {len(HERRAMIENTAS)} herramientas: {sorted(tools)}")
             for t in tools.values():
                 ann = t.annotations
                 ro = getattr(ann, "read_only_hint", None) if ann else None

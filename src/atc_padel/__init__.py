@@ -1,6 +1,6 @@
 """Turnos libres de pádel en ATC Sports (atcsports.com.ar): cliente Python y servidor MCP."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 from .core import (
     ATCClient,

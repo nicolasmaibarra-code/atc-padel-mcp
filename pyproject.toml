@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "atc-padel-mcp"
-version = "0.3.0"
-description = "Servidor MCP y cliente Python para consultar turnos libres de pádel en ATC Sports (Argentina). No oficial."
+version = "0.4.0"
+description = "Servidor MCP y cliente Python para consultar turnos libres de pádel y otros deportes en ATC Sports (Argentina). No oficial."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
