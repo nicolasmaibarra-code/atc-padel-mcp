@@ -159,6 +159,7 @@ pytest                    # tests offline con respuestas grabadas de la API
 pytest -m online          # un test contra la API real
 python tools/validar_mcp.py --completo   # levanta el servidor MCP por stdio y prueba las 4 herramientas contra la API real
 python tools/estres_mcp.py               # casos límite y entradas raras contra el servidor MCP (para revisar a mano)
+python tools/horarios_mcp.py             # horarios raros × varios deportes; verifica que cada turno respete lo pedido
 python tools/build_notebook.py   # regenerar el notebook después de tocar src/
 npx -y @anthropic-ai/mcpb@2.1.2 pack . extension/atc-padel-mcp.mcpb   # regenerar la extensión
 ```

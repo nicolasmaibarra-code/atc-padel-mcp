@@ -98,19 +98,26 @@ def normalizar_texto(s: str) -> str:
 
 
 _HORA_RE = re.compile(
-    r"^\s*(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?\s*(?:hs?|hrs?|horas?)?\.?\s*(am|pm|a\.m\.|p\.m\.)?\s*$",
+    r"^\s*(\d{1,2})(?:(?:\s*[:.,h]\s*|\s+)(\d{2})(?::\d{2})?)?\s*(?:hs?|hrs?|horas?)?\.?\s*"
+    r"(am|pm|a\.m\.|p\.m\.)?\s*$",
     re.IGNORECASE,
 )
+
+
+_HORAS_PALABRA = {"mediodia": 12 * 60, "medianoche": 0}
 
 
 def normalizar_hora(valor: Any) -> int:
     """Convierte una hora a minutos desde la medianoche.
 
     Acepta ``"19:00"``, ``"19"``, ``"19hs"``, ``"19 hs"``, ``"19.30"``,
-    ``"19h30"``, ``"1930"``, ``"7pm"``, ``"7:30 p.m."``, ``datetime.time`` o un número (hora).
+    ``"19h30"``, ``"19,30"``, ``"19 30"``, ``"19:30:00"``, ``"1930"``, ``"7pm"``, ``"7:30 p.m."``,
+    ``"mediodía"``, ``"medianoche"`` (00:00), ``datetime.time`` o un número (hora).
     """
-    if valor is None or valor == "":
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
         raise ValueError("hora vacía")
+    if isinstance(valor, str) and normalizar_texto(valor) in _HORAS_PALABRA:
+        return _HORAS_PALABRA[normalizar_texto(valor)]
     if hasattr(valor, "hour") and hasattr(valor, "minute"):
         return valor.hour * 60 + valor.minute
     if isinstance(valor, (int, float)) and not isinstance(valor, bool):
@@ -121,7 +128,7 @@ def normalizar_hora(valor: Any) -> int:
     else:
         m_ = _HORA_RE.match(str(valor))
         if not m_:
-            raise ValueError(f"hora no reconocida: {valor!r}")
+            raise ValueError(f"hora no reconocida: {valor!r} (usá p. ej. '19', '19:30', '7pm' o 'mediodía')")
         h, m = int(m_.group(1)), int(m_.group(2) or 0)
         ampm = (m_.group(3) or "").lower().replace(".", "")
         if ampm == "pm" and h < 12:
@@ -440,9 +447,18 @@ class ResultadoBusqueda:
             if date.fromisoformat(p["fecha"]) > hoy() + timedelta(days=DIAS_PUBLICADOS):
                 msg += (f" Ojo: los clubes suelen publicar turnos con hasta {DIAS_PUBLICADOS} días de "
                         "anticipación, así que para esa fecha probablemente todavía no hay nada cargado.")
-            return base + msg
+            return base + msg + self._nota_madrugada()
         con = r["clubes_con_disponibilidad"]
-        return base + f"{r['turnos_encontrados']} turnos en {con} de {clubes} consultados."
+        return base + f"{r['turnos_encontrados']} turnos en {con} de {clubes} consultados." + self._nota_madrugada()
+
+    def _nota_madrugada(self) -> str:
+        """Aviso cuando se pide la madrugada: «00:00 del 18» es la noche que empieza al terminar el 17."""
+        p = self.parametros
+        if p["hora_desde"] >= "06:00":
+            return ""
+        anterior = date.fromisoformat(p["fecha"]) - timedelta(days=1)
+        return (f" Ojo: de 00:00 a 06:00 del {p['fecha']} es la madrugada que sigue a la noche del "
+                f"{anterior.isoformat()}; si buscás la noche de ese día, usá la fecha siguiente.")
 
 
 # ---------------------------------------------------------------------------
@@ -765,6 +781,9 @@ def buscar_turnos(zona: str | Zona = "GBA Oeste", fecha: Any = None, hora_desde:
     if hasta < desde:
         raise ValueError("hora_hasta tiene que ser posterior a hora_desde. Para un rango que cruza la "
                          "medianoche hacé dos búsquedas: hasta las 24 de ese día y desde las 0 del siguiente.")
+    if desde >= 24 * 60:
+        raise ValueError("las 24:00 son las 00:00 del día siguiente: buscá con la fecha siguiente y "
+                         "hora_desde 00:00.")
     _chequear_no_paso(f, hasta)
     tipo = _normalizar_tipo(tipo_cancha)
     dep = resolver_deporte(deporte)

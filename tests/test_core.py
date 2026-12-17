@@ -61,12 +61,14 @@ class FakeClient(ATCClient):
     ("19.30", "19:30"), ("19h30", "19:30"), ("7pm", "19:00"), ("7:30 p.m.", "19:30"),
     ("12am", "00:00"), (19, "19:00"), ("0:00", "00:00"), ("24:00", "24:00"),
     ("1930", "19:30"), ("930hs", "09:30"), (19.5, "19:30"),
+    ("19,30", "19:30"), ("19 30", "19:30"), ("19:30:00", "19:30"), ("mediodía", "12:00"),
+    ("Medianoche", "00:00"),
 ])
 def test_normalizar_hora(entrada, esperado):
     assert formatear_hora(normalizar_hora(entrada)) == esperado
 
 
-@pytest.mark.parametrize("malo", ["", "25:00", "19:75", "tarde", None, "2500"])
+@pytest.mark.parametrize("malo", ["", "  ", "25:00", "19:75", "tarde", None, "2500", "-1", "19 300"])
 def test_normalizar_hora_invalida(malo):
     with pytest.raises(ValueError):
         normalizar_hora(malo)
@@ -347,3 +349,16 @@ def test_fecha_lejana_avisa_que_no_hay_turnos_publicados():
     assert r.turnos == [] and "días de anticipación" in r.mensaje()
     r2 = buscar_turnos("GBA Oeste", FECHA, "03:00", None, 90, client=FakeClient())
     assert "anticipación" not in r2.mensaje()
+
+
+def test_24_como_inicio_explica_que_es_el_dia_siguiente():
+    with pytest.raises(ValueError, match="día siguiente"):
+        buscar_turnos("GBA Oeste", FECHA, "24", client=FakeClient())
+    buscar_turnos("GBA Oeste", FECHA, "23", "24", None, client=FakeClient())  # como fin de rango sí
+
+
+def test_madrugada_avisa_la_noche_anterior():
+    r = buscar_turnos("GBA Oeste", FECHA, "00:00", "03:00", None, client=FakeClient())
+    assert "madrugada que sigue a la noche del 2026-12-17" in r.mensaje()
+    r2 = buscar_turnos("GBA Oeste", FECHA, "19", client=FakeClient())
+    assert "madrugada" not in r2.mensaje()

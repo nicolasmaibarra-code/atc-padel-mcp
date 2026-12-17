@@ -38,6 +38,9 @@ todos los demás deportes de ATC (tenis, fútbol, squash, básquet, vóley, pick
   un radio `radio_km` (5 km por defecto).
 - Fechas: "hoy", "mañana", "sábado", AAAA-MM-DD o DD/MM. ATC publica turnos hasta 7 días adelante. Horas: "19", "19:30", "19hs", "7pm".
   Si el usuario da un rango ("entre 18 y 21") usá hora_desde y hora_hasta (hora de inicio).
+- Medianoche y madrugada: 00:00 de una fecha es el comienzo de ese día. «Mañana a la noche tarde,
+  a las 0» = fecha de pasado mañana con hora 00:00. Un rango que cruza la medianoche se busca en
+  dos llamadas (hasta las 24 de un día y desde las 0 del siguiente).
 - Si la localidad que se resolvió (campo `parametros.zona`) no es la que quiso el usuario, repetí la
   búsqueda con «Localidad, Provincia» (p. ej. "San Martín, Mendoza").
 - Deportes (parámetro `deporte`): {", ".join(d.nombre for d in CATALOGO)}. «Fútbol» y «Básquet»
