@@ -1,9 +1,14 @@
 name: Release
 
-# Al pushear un tag vX.Y.Z: arma la extensión .mcpb y publica un Release con ella y los instaladores.
+# Al publicar un Release (con tag vX.Y.Z) arma la extensión .mcpb y la adjunta junto con los instaladores.
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag del Release al que adjuntar los archivos (p. ej. v0.2.0)"
+        required: true
 
 permissions:
   contents: write
@@ -11,18 +16,20 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
       - name: El tag coincide con la versión del manifest
         run: |
           v=$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")
-          test "v$v" = "$GITHUB_REF_NAME" || { echo "manifest.json dice $v y el tag es $GITHUB_REF_NAME"; exit 1; }
+          test "v$v" = "$TAG" || { echo "manifest.json dice $v y el tag es $TAG"; exit 1; }
       - name: Armar la extensión
         run: npx -y @anthropic-ai/mcpb@2.1.2 pack . atc-padel-mcp.mcpb
-      - name: Publicar el Release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Adjuntar al Release
         run: |
-          gh release create "$GITHUB_REF_NAME" atc-padel-mcp.mcpb \
-            instalar/instalar_windows.ps1 instalar/instalar_macos.sh \
-            --title "atc-padel-mcp $GITHUB_REF_NAME" --notes-file .github/RELEASE_NOTES.md
+          gh release upload "$TAG" atc-padel-mcp.mcpb \
+            instalar/instalar_windows.ps1 instalar/instalar_macos.sh --clobber
