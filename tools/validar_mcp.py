@@ -8,6 +8,8 @@ Uso:
     python tools/validar_mcp.py                 # servidor local (src/server.py, como la extensión .mcpb)
     python tools/validar_mcp.py --modo uvx      # instalado desde GitHub con uvx (como el instalador)
     python tools/validar_mcp.py --completo      # además prueba las 4 zonas predefinidas
+    python tools/validar_mcp.py --modo http     # servidor HTTP local (como en la nube), con clave al azar
+    python tools/validar_mcp.py --url https://atc-padel-mcp.onrender.com/mcp/<clave>   # el de la nube
 
 Hace unas 20 llamadas a la API, secuenciales y con pausas. Sale con código 0 si todo pasa.
 """
@@ -16,14 +18,21 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
+import secrets
+import socket
+import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from mcp.client.session import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
+from mcp.client.streamable_http import streamable_http_client
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from atc_padel.core import normalizar_texto
@@ -79,10 +88,70 @@ def _params(modo: str) -> StdioServerParameters:
                                  cwd=str(RAIZ), env=_ENV)
 
 
-async def validar(modo: str, completo: bool) -> Validador:
+def _get(url: str) -> int:
+    try:
+        with urllib.request.urlopen(url, timeout=90) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+@contextlib.contextmanager
+def _servidor_http_local():
+    """Levanta atc_padel.http_server en un puerto libre con una clave al azar; devuelve la URL MCP."""
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        puerto = so.getsockname()[1]
+    token = secrets.token_urlsafe(32)
+    env = {**_ENV, "ATC_MCP_TOKEN": token, "PORT": str(puerto), "PYTHONPATH": str(RAIZ / "src")}
+    proc = subprocess.Popen([sys.executable, "-m", "atc_padel.http_server"], env=env, cwd=str(RAIZ),
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    base = f"http://127.0.0.1:{puerto}"
+    try:
+        for _ in range(100):
+            with contextlib.suppress(OSError):
+                if _get(base + "/salud") == 200:
+                    break
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("el servidor HTTP no arrancó: " + (proc.stderr.read() if proc.stderr else ""))
+        yield f"{base}/mcp/{token}"
+    finally:
+        proc.terminate()
+        proc.wait(10)
+
+
+@contextlib.asynccontextmanager
+async def _transporte(modo: str, url: str | None):
+    if url:
+        async with streamable_http_client(url) as streams:
+            yield streams, url
+    elif modo == "http":
+        with _servidor_http_local() as u:
+            print(f"Servidor HTTP local en {u.rsplit('/', 1)[0]}/<clave>")
+            async with streamable_http_client(u) as streams:
+                yield streams, u
+    else:
+        async with stdio_client(_params(modo)) as streams:
+            yield streams, None
+
+
+def _chequear_http(v: Validador, url: str) -> None:
+    """Lo que tiene que pasar alrededor del endpoint: /salud abierta, sin la clave no hay nada."""
+    base, _, _ = url.rpartition("/mcp/")
+    print("\n[0] Rutas HTTP")
+    v.check(_get(base + "/salud") == 200, "/salud responde 200")
+    v.check(_get(base + "/mcp/clave-equivocada-1234567890") == 404, "clave equivocada -> 404")
+    v.check(_get(base + "/mcp") == 404, "/mcp sin clave -> 404")
+    v.check(_get(base + "/") == 404, "/ -> 404")
+
+
+async def validar(modo: str, completo: bool, url: str | None = None) -> Validador:
     v = Validador()
     t0 = time.monotonic()
-    async with stdio_client(_params(modo)) as streams:
+    async with _transporte(modo, url) as (streams, url_http):
+        if url_http:
+            _chequear_http(v, url_http)
         read, write = streams[0], streams[1]
         async with ClientSession(read, write, read_timeout_seconds=180) as s:
             print("\n[1] Handshake")
@@ -184,11 +253,12 @@ async def validar(modo: str, completo: bool) -> Validador:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--modo", choices=["local", "uvx"], default="local")
+    ap.add_argument("--modo", choices=["local", "uvx", "http"], default="local")
+    ap.add_argument("--url", help="URL MCP de un servidor ya desplegado (incluye la clave)")
     ap.add_argument("--completo", action="store_true")
     a = ap.parse_args()
-    print(f"Validando servidor MCP atc-padel (modo {a.modo})")
-    v = asyncio.run(validar(a.modo, a.completo))
+    print(f"Validando servidor MCP atc-padel ({'URL remota' if a.url else 'modo ' + a.modo})")
+    v = asyncio.run(validar(a.modo, a.completo, a.url))
     print(f"\nResultado: {v.ok} OK, {len(v.fallas)} fallas")
     for f in v.fallas:
         print(f"  - {f}")

@@ -1,0 +1,20 @@
+# Blueprint de Render: crea el servidor MCP en la nube (plan gratuito).
+# En Render: New > Blueprint > elegí este repo. Ver docs/nube.md.
+services:
+  - type: web
+    name: atc-padel-mcp
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install .
+    startCommand: atc-padel-mcp-http
+    healthCheckPath: /salud
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      # Clave secreta de la URL del conector: Render la genera al crear el servicio.
+      - key: ATC_MCP_TOKEN
+        generateValue: true
+      - key: ATC_MAX_POR_MINUTO
+        value: "60"

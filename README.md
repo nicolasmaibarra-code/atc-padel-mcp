@@ -70,6 +70,11 @@ en macOS: Cmd+Q) y volvé a abrirlo. En *Settings → Developer* vas a ver `atc-
 4. Reiniciá Claude Desktop. Si no aparece, reemplazá `"uvx"` por la ruta completa
    (Windows: `C:\\Users\\<usuario>\\.local\\bin\\uvx.exe`; macOS: `/Users/<usuario>/.local/bin/uvx`).
 
+### Siempre disponible (en la nube, gratis)
+
+Para usarlo desde Claude en la web y en el iPhone sin tener la PC prendida, se puede desplegar en
+Render (plan gratuito) con una URL secreta. Pasos en [`docs/nube.md`](docs/nube.md).
+
 ### Claude Code
 
 ```bash
@@ -160,6 +165,8 @@ pytest -m online          # un test contra la API real
 python tools/validar_mcp.py --completo   # levanta el servidor MCP por stdio y prueba las 4 herramientas contra la API real
 python tools/estres_mcp.py               # casos límite y entradas raras contra el servidor MCP (para revisar a mano)
 python tools/horarios_mcp.py             # horarios raros × varios deportes; verifica que cada turno respete lo pedido
+python tools/validar_mcp.py --modo http  # lo mismo contra el servidor HTTP (el que corre en la nube)
+ATC_MCP_TOKEN=<clave> atc-padel-mcp-http   # servidor HTTP local
 python tools/build_notebook.py   # regenerar el notebook después de tocar src/
 npx -y @anthropic-ai/mcpb@2.1.2 pack . extension/atc-padel-mcp.mcpb   # regenerar la extensión
 ```
