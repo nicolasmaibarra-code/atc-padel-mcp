@@ -331,7 +331,8 @@ class ATCClient:
                     raise ATCError(f"404 en {path}")
                 if r.status_code == 429 or r.status_code >= 500:
                     raise requests.HTTPError(f"HTTP {r.status_code}", response=r)
-                r.raise_for_status()
+                if r.status_code >= 400:  # pedido rechazado: reintentar no cambia nada
+                    raise ATCError(f"HTTP {r.status_code} en {path}")
                 datos = r.json()
                 self._cache_guardar(clave, r.content)
                 return datos
@@ -390,15 +391,17 @@ class Club:
             lat=loc.get("lat"), lng=loc.get("lng"), telefono=c.get("phone"),
         )
 
-    def link(self, fecha: date | None = None, hora: str | None = None, sport_id: int = 7) -> str:
+    def link(self, fecha: date | None = None, hora: str | None = None,
+             sport_id: int | None = 7) -> str:
         url = f"{WEB_BASE}/venues/{self.permalink}"
         q = []
         if fecha:
             q.append(f"dia={fecha.isoformat()}")
         if hora:
             q.append(f"horario={hora}")
-        q.append(f"tipoDeporte={sport_id}")
-        return url + "?" + "&".join(q)
+        if sport_id is not None:
+            q.append(f"tipoDeporte={sport_id}")
+        return url + ("?" + "&".join(q) if q else "")
 
 
 @dataclass
@@ -470,6 +473,11 @@ class ResultadoBusqueda:
         }
 
     def mensaje(self) -> str:
+        aviso = (" ATENCIÓN: resultado incompleto, algunas consultas a ATC fallaron o no llegaron a hacerse; "
+                 "puede haber más turnos.") if self.errores else ""
+        return self._mensaje() + aviso
+
+    def _mensaje(self) -> str:
         r = self.resumen()
         p = self.parametros
         rango = p["hora_desde"] if p["hora_desde"] == p["hora_hasta"] else f"{p['hora_desde']} a {p['hora_hasta']}"
@@ -501,7 +509,7 @@ class ResultadoBusqueda:
     def _nota_madrugada(self) -> str:
         """Aviso cuando se pide la madrugada: «00:00 del 18» es la noche que empieza al terminar el 17."""
         p = self.parametros
-        if p["hora_desde"] >= "06:00":
+        if p["hora_desde"] >= "06:00" or p["hora_hasta"] > "06:00":  # un rango amplio no es ambiguo
             return ""
         anterior = date.fromisoformat(p["fecha"]) - timedelta(days=1)
         return (f" Ojo: de 00:00 a 06:00 del {p['fecha']} es la madrugada que sigue a la noche del "
@@ -621,16 +629,30 @@ _SIN_CONEXION = ("No se pudo consultar ATC Sports (atcsports.io): puede ser un p
                  "o que el servicio no esté respondiendo. Probá de nuevo en unos minutos.")
 
 
+#: Fallas seguidas (cada una ya con sus reintentos) a partir de las que se deja de insistir.
+_MAX_FALLAS_SEGUIDAS = 2
+
+
 def _consultar_zona(client: ATCClient, zona: Zona, fecha: date, horas: Iterable[int],
-                    sport_ids: Iterable[int], errores: list[str]) -> dict[str, dict]:
-    """Llama al buscador por cada deporte, hora y centro. Devuelve {club_id: club_api (slots acumulados)}."""
+                    sport_ids: Iterable[int], errores: list[str],
+                    vence: float | None = None) -> dict[str, dict]:
+    """Llama al buscador por cada deporte, hora y centro. Devuelve {club_id: club_api (slots acumulados)}.
+
+    ``vence``: instante (``time.monotonic()``) a partir del que no se hacen más consultas. Lo que
+    quede sin consultar se informa en ``errores``.
+    """
     clubes: dict[str, dict] = {}
-    exitos = 0
+    exitos = seguidas = 0
     consultas = [(sid, hora, nc, gh) for sid in sport_ids for hora in horas for nc, gh in zona.centros.items()]
-    for sport_id, hora, nombre_centro, gh in consultas:
+    for i, (sport_id, hora, nombre_centro, gh) in enumerate(consultas):
+        if vence is not None and time.monotonic() >= vence:
+            errores.append(f"se acabó el tiempo: quedaron {len(consultas) - i} de {len(consultas)} consultas "
+                           "sin hacer (acotá el horario o la zona)")
+            break
         try:
             lista = client.buscar_cerca(gh, fecha, hora, sport_id)
             exitos += 1
+            seguidas = 0
         except Exception as e:  # noqa: BLE001 - se loguea y se sigue
             msg = f"búsqueda desde {nombre_centro} a las {formatear_hora(hora)}: {e}"
             log.warning(msg)
@@ -639,8 +661,15 @@ def _consultar_zona(client: ATCClient, zona: Zona, fecha: date, horas: Iterable[
                 # Si la primera consulta falla (con sus reintentos), la API no responde: no
                 # tiene sentido esperar a que fallen todas las demás.
                 raise ATCError(_SIN_CONEXION + f" Detalle: {e}") from None
+            seguidas += 1
+            if seguidas >= _MAX_FALLAS_SEGUIDAS:
+                errores.append(f"ATC dejó de responder: quedaron {len(consultas) - i - 1} de {len(consultas)} "
+                               "consultas sin hacer")
+                break
             continue
         for c in lista:
+            if not c.get("id"):
+                continue
             cid = str(c["id"])
             if cid not in clubes:
                 clubes[cid] = {**c, "available_slots": [], "courts": {}}
@@ -661,14 +690,18 @@ def _chequear_consultas(n: int, dep: Deporte) -> None:
 
 def obtener_clubes_por_zona(zona: str | Zona, fecha: Any = None, deporte: str | int = "padel",
                             client: ATCClient | None = None,
-                            radio_km: float | None = None) -> tuple[list[Club], dict[str, int]]:
-    """Clubes de la zona que tienen el deporte. Devuelve (clubes, localidades_no_clasificadas)."""
+                            radio_km: float | None = None, errores: list[str] | None = None,
+                            vence: float | None = None) -> tuple[list[Club], dict[str, int]]:
+    """Clubes de la zona que tienen el deporte. Devuelve (clubes, localidades_no_clasificadas).
+
+    Si se pasa ``errores``, ahí quedan las consultas que fallaron (la lista puede estar incompleta).
+    """
     client = client or ATCClient()
     z = resolver_zona(zona, client, radio_km)
-    errores: list[str] = []
+    errores = [] if errores is None else errores
     dep = resolver_deporte(deporte)
     _chequear_consultas(len(dep.ids_api) * len(z.centros), dep)
-    crudos = _consultar_zona(client, z, parsear_fecha(fecha), [12 * 60], dep.ids_api, errores)
+    crudos = _consultar_zona(client, z, parsear_fecha(fecha), [12 * 60], dep.ids_api, errores, vence)
     if errores and not crudos:
         raise ATCError(_SIN_CONEXION + " Detalle: " + errores[0])
     return _separar_por_zona(crudos, z)
@@ -790,9 +823,26 @@ def _chequear_no_paso(f: date, hasta_min: int) -> None:
         raise ValueError(f"ese horario de hoy ya pasó: en Argentina son las {ya:%H:%M}")
 
 
-def _normalizar_duracion(duracion_min: Any) -> int | None:
-    if duracion_min in (None, "", 0, "0"):
+def _rango_horario(hora_desde: Any, hora_hasta: Any) -> tuple[int, int]:
+    """(desde, hasta) en minutos; sin ``hora_hasta`` es la hora exacta."""
+    desde = normalizar_hora(hora_desde)
+    hasta = normalizar_hora(hora_hasta) if hora_hasta not in (None, "") else desde
+    if desde >= 24 * 60:
+        raise ValueError("las 24:00 son las 00:00 del día siguiente: buscá con la fecha siguiente y "
+                         "hora_desde 00:00.")
+    if hasta < desde:
+        raise ValueError("hora_hasta tiene que ser posterior a hora_desde. Para un rango que cruza la "
+                         "medianoche hacé dos búsquedas: hasta las 24 de ese día y desde las 0 del siguiente.")
+    return desde, hasta
+
+
+def _normalizar_duracion(duracion_min: Any, dep: Deporte | None = None) -> int | None:
+    """Minutos, o ``None`` = cualquiera. ``"auto"`` es la duración habitual de ``dep``."""
+    if duracion_min is None or duracion_min in ("", 0, "0"):
         return None
+    if dep and isinstance(duracion_min, str) and normalizar_texto(duracion_min) in ("auto", "por defecto",
+                                                                                     "habitual"):
+        return dep.duracion
     if isinstance(duracion_min, str) and normalizar_texto(duracion_min) in ("cualquiera", "indistinto",
                                                                              "todas"):
         return None
@@ -809,7 +859,7 @@ def buscar_turnos(zona: str | Zona = "GBA Oeste", fecha: Any = None, hora_desde:
                   hora_hasta: Any = None, duracion_min: int | str | None = "auto",
                   tipo_cancha: str = "indistinto", deporte: str | int = "padel",
                   modo: str = "rapido", radio_km: float | None = None,
-                  client: ATCClient | None = None) -> ResultadoBusqueda:
+                  client: ATCClient | None = None, vence: float | None = None) -> ResultadoBusqueda:
     """Busca turnos libres.
 
     * ``hora_hasta`` vacío → hora de inicio exacta; si no, rango [desde, hasta] de
@@ -819,30 +869,25 @@ def buscar_turnos(zona: str | Zona = "GBA Oeste", fecha: Any = None, hora_desde:
     * ``modo="rapido"``: usa el buscador por zona (pocas llamadas, una por centro y
       ventana de 3 h). ``modo="detallado"``: lista los clubes y pide la
       disponibilidad de cada uno (una llamada por club; más lento).
+    * ``vence`` (``time.monotonic()``): pasado ese instante devuelve lo que haya, con el aviso en
+      ``errores``.
     """
     client = client or ATCClient()
     llamadas0 = client.llamadas
     f = parsear_fecha(fecha)
-    desde = normalizar_hora(hora_desde)
-    hasta = normalizar_hora(hora_hasta) if hora_hasta not in (None, "") else desde
-    if hasta < desde:
-        raise ValueError("hora_hasta tiene que ser posterior a hora_desde. Para un rango que cruza la "
-                         "medianoche hacé dos búsquedas: hasta las 24 de ese día y desde las 0 del siguiente.")
-    if desde >= 24 * 60:
-        raise ValueError("las 24:00 son las 00:00 del día siguiente: buscá con la fecha siguiente y "
-                         "hora_desde 00:00.")
+    desde, hasta = _rango_horario(hora_desde, hora_hasta)
     _chequear_no_paso(f, hasta)
     tipo = _normalizar_tipo(tipo_cancha)
     dep = resolver_deporte(deporte)
-    if isinstance(duracion_min, str) and normalizar_texto(duracion_min) in ("auto", "por defecto", "habitual"):
-        duracion_min = dep.duracion
-    duracion_min = _normalizar_duracion(duracion_min)
+    duracion_min = _normalizar_duracion(duracion_min, dep)
     z = resolver_zona(zona, client, radio_km)
     errores: list[str] = []
     ventanas = _ventanas(desde, hasta)
     _chequear_consultas(len(dep.ids_api) * len(ventanas) * len(z.centros), dep)
 
-    crudos = _consultar_zona(client, z, f, ventanas, dep.ids_api, errores)
+    crudos = _consultar_zona(client, z, f, ventanas, dep.ids_api, errores, vence)
+    if errores and not crudos:  # no decir «no hay clubes» cuando en realidad no se pudo consultar
+        raise ATCError(_SIN_CONEXION + " Detalle: " + errores[0])
     clubes, fuera = _separar_por_zona(crudos, z)
     turnos: list[Turno] = []
     if normalizar_texto(modo).startswith("det"):

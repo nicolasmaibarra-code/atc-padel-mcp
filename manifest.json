@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "atc-padel-mcp",
   "display_name": "ATC: pádel y otros deportes (no oficial)",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Turnos libres en ATC Sports (atcsports.com.ar): pádel, tenis, fútbol, squash, básquet y todos los deportes de ATC, por zona, fecha, hora, duración y tipo de cancha.",
   "long_description": "Pedile a Claude cosas como «canchas de pádel libres mañana a las 19 en zona oeste, 90 minutos» y te devuelve todos los turnos disponibles de la zona con precio y link para reservar, sin entrar club por club.\n\nDeportes: todos los de ATC (pádel, tenis, fútbol 4 a 11, squash, básquet, vóley, pickleball, ping pong y más).\n\nZonas: GBA Oeste, GBA Norte, GBA Sur, CABA o cualquier localidad o barrio.\n\nProyecto no oficial, sin relación con ATC Sports. Solo consulta disponibilidad: no reserva ni paga.",
   "author": {

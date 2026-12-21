@@ -1,12 +1,13 @@
-"""Turnos libres de pádel en ATC Sports (atcsports.com.ar): cliente Python y servidor MCP."""
+"""Turnos libres de pádel y otros deportes en ATC Sports (atcsports.com.ar): cliente Python y servidor MCP."""
 
-__version__ = "0.5.1"
+__version__ = "0.5.2"
 
 from .core import (
     ATCClient,
     a_dataframe,
     buscar_turnos,
     filtrar_turnos,
+    listar_deportes,
     listar_zonas,
     normalizar_hora,
     obtener_clubes_por_zona,
@@ -15,6 +16,7 @@ from .core import (
 )
 
 __all__ = [
-    "ATCClient", "a_dataframe", "buscar_turnos", "filtrar_turnos", "listar_zonas",
+    "ATCClient", "a_dataframe", "buscar_turnos", "filtrar_turnos",
+    "listar_deportes", "listar_zonas",
     "normalizar_hora", "obtener_clubes_por_zona", "obtener_disponibilidad_club", "parsear_fecha",
 ]

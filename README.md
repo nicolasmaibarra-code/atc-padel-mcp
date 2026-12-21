@@ -1,9 +1,9 @@
 # atc-padel-mcp
 
 Consultá turnos libres de pádel, tenis, fútbol y cualquier otro deporte de [ATC Sports](https://atcsports.com.ar/) (Alquilá Tu Cancha) sin
-entrar club por club. Hay tres formas de usarlo:
+entrar club por club. Se puede usar de varias formas:
 
-- **Servidor MCP** para Claude (Desktop o Claude Code): le pedís *«quiero jugar mañana a las 19 en zona
+- **Servidor MCP** para Claude (Desktop, Claude Code, o en la nube para la web y el iPhone): le pedís *«quiero jugar mañana a las 19 en zona
   oeste, 90 minutos, cubierta»* y te devuelve la lista de turnos libres con precio y link.
 - **Notebook de Google Colab**: parámetros en un formulario, *Ejecutar todo*, tabla y CSV.
 - **Librería Python** (`atc_padel`).
@@ -162,7 +162,7 @@ servidor MCP y `User-Agent` de navegador normal. `robots.txt` de ambos dominios 
 uv venv && uv pip install -e ".[dev]"
 pytest                    # tests offline con respuestas grabadas de la API
 pytest -m online          # un test contra la API real
-python tools/validar_mcp.py --completo   # levanta el servidor MCP por stdio y prueba las 4 herramientas contra la API real
+python tools/validar_mcp.py --completo   # levanta el servidor MCP por stdio y prueba todas las herramientas contra la API real
 python tools/estres_mcp.py               # casos límite y entradas raras contra el servidor MCP (para revisar a mano)
 python tools/horarios_mcp.py             # horarios raros × varios deportes; verifica que cada turno respete lo pedido
 python tools/validar_mcp.py --modo http  # lo mismo contra el servidor HTTP (el que corre en la nube)
@@ -174,7 +174,7 @@ npx -y @anthropic-ai/mcpb@2.1.2 pack . extension/atc-padel-mcp.mcpb   # regenera
 ## Limitaciones
 
 - Los clubes publican turnos con hasta 7 días de anticipación.
-- La API no es pública ni documentada: si ATC la cambia, esto se rompe.
+- La API no está documentada: si ATC la cambia, esto se rompe.
 - Solo Argentina y, en las zonas predefinidas, AMBA. Otras ciudades funcionan buscando por localidad.
 - Los turnos que cruzan la medianoche se consultan con la fecha del día siguiente.
 - No reserva ni paga (fuera del alcance de esta versión).

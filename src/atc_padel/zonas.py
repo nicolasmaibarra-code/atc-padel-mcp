@@ -67,6 +67,8 @@ ZONAS: dict[str, dict] = {
             "San Miguel", "Bella Vista", "Muñiz", "José C. Paz",
             "Malvinas Argentinas", "Los Polvorines", "Grand Bourg",
             "Ingeniero Pablo Nogués", "Tortuguitas", "Villa de Mayo",
+            "José León Suárez", "Villa José León Suárez", "Adolfo Sourdeaux",
+            "Ingeniero Adolfo Sourdeaux",
         ],
     },
     "GBA Sur": {
@@ -86,6 +88,7 @@ ZONAS: dict[str, dict] = {
             "Don Bosco", "Florencio Varela", "Berazategui", "Hudson",
             "Monte Grande", "Canning", "9 de Abril", "Luis Guillón",
             "El Jagüel", "Ezeiza", "Tristán Suárez", "Carlos Spegazzini",
+            "San Francisco Solano", "Guernica",
         ],
     },
     "CABA": {

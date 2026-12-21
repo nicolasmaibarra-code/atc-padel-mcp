@@ -8,6 +8,9 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
@@ -18,18 +21,23 @@ from .core import (
     ZONAS,
     ATCClient,
     ATCError,
+    _chequear_no_paso,
     _normalizar_duracion,
+    _rango_horario,
     filtrar_turnos,
-    normalizar_hora,
+    formatear_hora,
+    normalizar_texto,
     obtener_clubes_por_zona,
     obtener_disponibilidad_club,
     parsear_fecha,
+    resolver_deporte,
 )
 from .core import buscar_turnos as _buscar_turnos
 from .core import listar_deportes as _listar_deportes
 from .core import listar_zonas as _listar_zonas
 
 logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
+log = logging.getLogger("atc_padel.server")
 
 INSTRUCCIONES = f"""\
 Consulta turnos libres de canchas en ATC Sports (atcsports.com.ar), Argentina: pádel por defecto y
@@ -68,6 +76,9 @@ _client = ATCClient(delay=0.4, cache_ttl=120, timeout=15, reintentos=1, cache_ma
 # Como mucho dos búsquedas a la vez: cada una puede armar decenas de MB de respuestas de ATC y en la
 # nube hay 512 MB. Las demás esperan su turno (las llamadas a ATC ya son secuenciales igual).
 _PESADAS = threading.BoundedSemaphore(2)
+#: Segundos que puede tardar una herramienta, contando la espera de turno. Pasado eso devuelve lo que
+#: tenga con un aviso, en vez de dejar que el cliente MCP corte la llamada sin respuesta.
+LIMITE_S = 45
 _HORA = str | int | float | None
 _LECTURA = ToolAnnotations(readOnlyHint=True, openWorldHint=True, idempotentHint=True)
 
@@ -77,7 +88,23 @@ def _err(e: Exception) -> dict:
     if isinstance(e, ATCError) and not msg.startswith("No se pudo consultar ATC"):
         msg = ("No se pudo consultar ATC Sports (atcsports.io): puede ser un problema de conexión o que "
                f"el servicio no esté respondiendo. Probá de nuevo en unos minutos. Detalle: {msg}")
+    elif not isinstance(e, (ATCError, ValueError)):
+        log.exception("error inesperado")
+        msg = (f"Error inesperado ({type(e).__name__}: {msg}). Puede que ATC haya cambiado su API; si se "
+               "repite, avisá en https://github.com/nicolasmaibarra-code/atc-padel-mcp/issues")
     return {"error": msg}
+
+
+@contextmanager
+def _turno_pesado() -> Iterator[float]:
+    """Espera lugar para una búsqueda y devuelve el instante en que se le acaba el tiempo."""
+    vence = time.monotonic() + LIMITE_S
+    if not _PESADAS.acquire(timeout=LIMITE_S):
+        raise ValueError("hay otras búsquedas en curso y no se liberó lugar a tiempo; probá de nuevo.")
+    try:
+        yield vence
+    finally:
+        _PESADAS.release()
 
 
 @mcp.tool(title="Listar zonas", annotations=_LECTURA)
@@ -126,10 +153,10 @@ def buscar_turnos(
     """
     max_resultados = max(1, min(int(max_resultados), 300))
     try:
-        with _PESADAS:
+        with _turno_pesado() as vence:
             r = _buscar_turnos(zona=zona, fecha=fecha, hora_desde=hora_desde, hora_hasta=hora_hasta,
                                duracion_min=duracion_min, tipo_cancha=tipo_cancha, deporte=deporte,
-                               radio_km=radio_km, client=_client)
+                               radio_km=radio_km, client=_client, vence=vence)
     except Exception as e:  # noqa: BLE001
         return _err(e)
     turnos = [
@@ -166,27 +193,34 @@ def disponibilidad_club(
     Args:
         club_id: id numérico del club (sale de buscar_clubes o buscar_turnos).
         fecha: igual que en buscar_turnos.
-        hora_desde / hora_hasta: rango de hora de inicio (opcional).
-        duracion_min: minutos; None = cualquier duración.
+        hora_desde: desde qué hora de inicio (opcional; sin hora_hasta, hasta el final del día).
+        hora_hasta: hasta qué hora de inicio (opcional).
+        duracion_min: minutos; None (por defecto) = cualquier duración; "auto" = la habitual.
         tipo_cancha: "cubierta", "descubierta" o "indistinto".
         deporte: igual que en buscar_turnos.
     """
     try:
         f = parsear_fecha(fecha)
-        with _PESADAS:
-            club, ts = obtener_disponibilidad_club(club_id, f, deporte, _client)
-        desde = normalizar_hora(hora_desde) if hora_desde else 0
-        hasta = normalizar_hora(hora_hasta) if hora_hasta else 24 * 60
-        ts = filtrar_turnos(ts, f, desde, hasta, _normalizar_duracion(duracion_min), tipo_cancha)
+        desde, hasta = _rango_horario("0" if hora_desde in (None, "") else hora_desde,
+                                      "24" if hora_hasta in (None, "") else hora_hasta)
+        _chequear_no_paso(f, hasta)
+        dep = resolver_deporte(deporte)
+        duracion = _normalizar_duracion(duracion_min, dep)
+        with _turno_pesado():
+            club, ts = obtener_disponibilidad_club(club_id, f, dep, _client)
+        ts = filtrar_turnos(ts, f, desde, hasta, duracion, tipo_cancha)
     except Exception as e:  # noqa: BLE001
         return _err(e)
     return {
+        "mensaje": (f"{club.nombre} | {dep.nombre} | {f.isoformat()} | {formatear_hora(desde)} a "
+                    f"{formatear_hora(hasta)} | {duracion or 'cualquiera'} min: "
+                    + (f"{len(ts)} turnos libres." if ts else "sin turnos libres con esos filtros.")),
         "club": {"id": club.id, "nombre": club.nombre, "direccion": club.direccion,
                  "localidad": club.localidad, "telefono": club.telefono,
-                 "link": club.link(f)},
+                 "link": club.link(f, sport_id=None if dep.es_categoria else dep.id)},
         "fecha": f.isoformat(),
         "turnos": [{k: v for k, v in t.a_dict().items()
-                    if k in ("cancha", "tipo", "hora_inicio", "duracion_min", "precio", "moneda", "superficie")}
+                    if k in ("deporte", "cancha", "tipo", "hora_inicio", "duracion_min", "precio", "moneda", "superficie")}
                    for t in ts],
     }
 
@@ -203,18 +237,24 @@ def buscar_clubes(zona: str = "GBA Oeste", radio_km: float | None = None,
         nombre: filtra por parte del nombre del club (sin distinguir mayúsculas ni tildes).
         deporte: igual que en buscar_turnos.
     """
+    errores: list[str] = []
     try:
-        with _PESADAS:
-            clubes, _ = obtener_clubes_por_zona(zona, None, deporte, _client, radio_km)
+        dep = resolver_deporte(deporte)
+        with _turno_pesado() as vence:
+            clubes, _ = obtener_clubes_por_zona(zona, None, dep, _client, radio_km, errores, vence)
     except Exception as e:  # noqa: BLE001
         return _err(e)
     if nombre:
-        from .core import normalizar_texto
         n = normalizar_texto(nombre)
         clubes = [c for c in clubes if n in normalizar_texto(c.nombre)]
-    return {"cantidad": len(clubes),
-            "clubes": [{"id": c.id, "nombre": c.nombre, "direccion": c.direccion,
-                        "localidad": c.localidad, "link": c.link()} for c in clubes]}
+    sport_id = None if dep.es_categoria else dep.id
+    out = {"cantidad": len(clubes),
+           "clubes": [{"id": c.id, "nombre": c.nombre, "direccion": c.direccion,
+                       "localidad": c.localidad, "link": c.link(sport_id=sport_id)} for c in clubes]}
+    if errores:
+        out["aviso"] = "Lista incompleta: algunas consultas a ATC fallaron."
+        out["errores"] = errores
+    return out
 
 
 def main() -> None:

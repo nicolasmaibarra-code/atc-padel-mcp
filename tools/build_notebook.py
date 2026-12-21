@@ -63,7 +63,7 @@ ZONA = "GBA Oeste"  # @param ["GBA Oeste", "GBA Norte", "GBA Sur", "CABA"] {allo
 # Solo si ZONA es una localidad: radio de búsqueda alrededor de ella
 RADIO_KM = 5  # @param {type:"slider", min:1, max:20, step:1}
 # "hoy", "mañana", AAAA-MM-DD o DD/MM/AAAA
-FECHA = "hoy"  # @param {type:"string"}
+FECHA = "mañana"  # @param {type:"string"}
 # Hora de inicio: "19:00", "19", "19hs", "7pm"...
 HORA_DESDE = "19:00"  # @param {type:"string"}
 # Vacío = hora exacta. Con valor = rango de hora de INICIO (p. ej. 18:00 a 21:00)
@@ -112,18 +112,21 @@ logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s", f
 cliente = ATCClient(delay=0.5)
 _zona = ZONA.strip()
 _es_predefinida = _zona in ZONAS or normalizar_texto(_zona) in _ALIAS
-resultado = buscar_turnos(
-    zona=_zona,
-    fecha=FECHA,
-    hora_desde=HORA_DESDE,
-    hora_hasta=HORA_HASTA or None,
-    duracion_min={"Cualquiera": None, "Habitual": "auto"}.get(DURACION_MIN, DURACION_MIN),
-    tipo_cancha=TIPO_CANCHA,
-    deporte=DEPORTE,
-    modo=MODO,
-    radio_km=None if _es_predefinida else RADIO_KM,
-    client=cliente,
-)
+try:
+    resultado = buscar_turnos(
+        zona=_zona,
+        fecha=FECHA,
+        hora_desde=HORA_DESDE,
+        hora_hasta=HORA_HASTA or None,
+        duracion_min={"Cualquiera": None, "Habitual": "auto"}.get(DURACION_MIN, DURACION_MIN),
+        tipo_cancha=TIPO_CANCHA,
+        deporte=DEPORTE,
+        modo=MODO,
+        radio_km=None if _es_predefinida else RADIO_KM,
+        client=cliente,
+    )
+except (ValueError, ATCError) as e:  # parámetro inválido o ATC sin responder: mensaje sin traceback
+    raise SystemExit(f"No se pudo buscar: {e}") from None
 print(resultado.mensaje())
 for e in resultado.errores:
     print("  error:", e)
@@ -151,8 +154,10 @@ else:
             vista[col] = vista[col].map(lambda v: html.escape(str(v)))
     vista["link"] = vista["link"].map(
         lambda u: f'<a href="{html.escape(u)}" target="_blank" rel="noopener">Reservar</a>')
-    vista.columns = ["Club", "Dirección", "Localidad", "Cancha", "Tipo", "Fecha", "Hora",
-                     "Duración (min)", "Precio", "Link"]
+    vista = vista.rename(columns={
+        "deporte": "Deporte", "club": "Club", "direccion": "Dirección", "localidad": "Localidad",
+        "cancha": "Cancha", "tipo": "Tipo", "fecha": "Fecha", "hora_inicio": "Hora",
+        "duracion_min": "Duración (min)", "precio": "Precio", "link": "Link"})
     display(HTML(vista.to_html(index=False, escape=False)))
 """
 
@@ -177,7 +182,8 @@ if EXPORTAR_CSV:
         print("No hay resultados para exportar.")
     else:
         p = resultado.parametros
-        nombre = f"turnos_{normalizar_texto(p['zona']).replace(' ', '_')[:30]}_{p['fecha']}.csv"
+        _slug = re.sub(r"[^a-z0-9]+", "_", normalizar_texto(f"{p['deporte']} {p['zona']}")).strip("_")[:40]
+        nombre = f"turnos_{_slug}_{p['fecha']}.csv"
         df.to_csv(nombre, index=False, encoding="utf-8-sig")
         print("Guardado:", nombre)
         try:
