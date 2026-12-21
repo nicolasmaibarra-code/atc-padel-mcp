@@ -9,9 +9,11 @@ va en la URL.
 - **Render, plan gratuito** ([render.com/docs/free](https://render.com/docs/free)): sin tarjeta, 750
   horas por mes. El servicio se duerme tras 15 minutos sin tráfico y tarda alrededor de 1 minuto en
   despertar.
-- **Despertador** (`.github/workflows/despertador.yml`): GitHub Actions le pide `/salud` cada 10
-  minutos para que no se duerma. Un servicio prendido todo el mes usa ~744 horas, dentro de las 750.
-  `/salud` no consulta a ATC.
+- **Despertador**: un monitor externo gratuito ([UptimeRobot](https://uptimerobot.com/pricing/), cada 5
+  minutos) pide `/salud` para que no se duerma. Un servicio prendido todo el mes usa ~744 horas,
+  dentro de las 750. `/salud` no consulta a ATC. El workflow `.github/workflows/despertador.yml` queda
+  solo como respaldo: está programado cada 10 minutos, pero GitHub no garantiza la frecuencia y en la
+  práctica lo corrió 4 veces en un día (medido el 20 y 21/12/2026).
 - **Clave secreta**: el MCP responde solo en `/mcp/<clave>`; cualquier otra ruta da 404. La clave la
   genera Render al crear el servicio (variable `ATC_MCP_TOKEN`).
 - **Límite**: 60 pedidos por minuto (variable `ATC_MAX_POR_MINUTO`), para no saturar a ATC.
@@ -49,14 +51,15 @@ Probá: *«¿Qué canchas de pádel hay libres mañana a las 19 en zona oeste?»
 
 ### 4. Activar el despertador
 
-En GitHub, en el repo: **Settings → Secrets and variables → Actions → pestaña Variables → New
-repository variable**.
+1. Creá una cuenta gratis en [uptimerobot.com](https://uptimerobot.com/).
+2. Agregá un monitor nuevo de tipo **HTTP(s)**, con la URL
+   `https://atc-padel-mcp.onrender.com/salud` y un intervalo de **5 minutos**.
 
-- Nombre: `RENDER_URL`
-- Valor: la URL **base** del servicio, sin `/mcp/...` (p. ej. `https://atc-padel-mcp.onrender.com`).
-  No es secreta: `/salud` es pública.
+Usá siempre la dirección de `/salud`, nunca la URL con la clave. De paso, te avisa por mail si el
+servicio se cae.
 
-Para probarlo: **Actions → Despertador → Run workflow**. Tiene que terminar en verde.
+Respaldo opcional con GitHub Actions: en el repo, **Settings → Secrets and variables → Actions →
+Variables**, creá `RENDER_URL` con la URL base (sin `/mcp/...` ni `/salud`).
 
 ### 5. (Opcional) Validar desde una terminal
 
@@ -70,15 +73,13 @@ python tools/validar_mcp.py --url "https://atc-padel-mcp.onrender.com/mcp/<clave
 - **Cambiar la clave** (si se filtró la URL): en Render, servicio → **Environment** → editá
   `ATC_MCP_TOKEN` (o generá una nueva) → guardá. Se redespliega, la URL nueva sale en los Logs, y en
   Claude hay que borrar el conector y agregarlo de nuevo con esa URL.
-- **Apagarlo**: en Render, servicio → **Settings → Suspend** (o borrarlo). Borrá también la variable
-  `RENDER_URL` en GitHub para que el despertador deje de correr.
+- **Apagarlo**: en Render, servicio → **Settings → Suspend** (o borrarlo). Borrá también el monitor de
+  UptimeRobot y la variable `RENDER_URL` en GitHub.
 
 ## Limitaciones conocidas
 
-- **Arranques en frío**: si el despertador se atrasa (GitHub a veces demora los workflows
-  programados), la primera consulta puede tardar ~1 minuto o fallar. Repetila.
-- **GitHub desactiva los workflows programados** de un repo sin actividad durante 60 días. Si pasa,
-  reactivalo en Actions → Despertador.
+- **Arranques en frío**: sin el monitor externo, el servicio se duerme a los 15 minutos y la primera
+  consulta puede tardar ~1 minuto o fallar. Repetila.
 - **ATC podría bloquear IPs de centros de datos.** Si pasa, las herramientas responden «No se pudo
   consultar ATC Sports…» y la opción es volver a la extensión local.
 - **Seguridad**: con la URL, cualquiera puede usar tu servidor (solo para consultar turnos: no hay

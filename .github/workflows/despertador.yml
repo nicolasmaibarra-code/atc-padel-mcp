@@ -1,6 +1,8 @@
 # Mantiene despierto el servidor de Render (el plan gratuito lo duerme tras 15 min sin tráfico).
 # Solo corre si se cargó la variable del repo RENDER_URL (Settings > Secrets and variables >
 # Actions > Variables), p. ej. https://atc-padel-mcp.onrender.com. Pide /salud, que no consulta ATC.
+# OJO: es solo un respaldo. GitHub corre los workflows programados cuando puede (acá, ~4 veces por día),
+# así que lo que evita que se duerma es el monitor externo. Ver docs/nube.md.
 name: Despertador
 
 on:
