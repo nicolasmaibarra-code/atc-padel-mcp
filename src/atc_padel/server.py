@@ -18,6 +18,7 @@ from mcp.types import ToolAnnotations
 from . import __version__
 from .core import (
     CATALOGO,
+    PADEL_SINGLE,
     ZONAS,
     ATCClient,
     ATCError,
@@ -43,8 +44,8 @@ INSTRUCCIONES = f"""\
 Consulta turnos libres de canchas en ATC Sports (atcsports.com.ar), Argentina: pádel por defecto y
 todos los demás deportes de ATC (tenis, fútbol, squash, básquet, vóley, pickleball, etc.).
 - Para «quiero jugar en X a tal hora» usá `buscar_turnos`. `zona` acepta una zona predefinida
-  ({", ".join(ZONAS)}) o el nombre de una localidad/barrio (p. ej. "Castelar"), que se busca en
-  un radio `radio_km` (5 km por defecto).
+  ({", ".join(ZONAS)}) o el nombre de una localidad/barrio (p. ej. "Castelar"), que busca en
+  5 km a la redonda más los clubes que declaran esa localidad (o solo por distancia, con `radio_km`).
 - Fechas: "hoy", "mañana", "sábado", AAAA-MM-DD o DD/MM. ATC publica turnos hasta 7 días adelante. Horas: "19", "19:30", "19hs", "7pm".
   Si el usuario da un rango ("entre 18 y 21") usá hora_desde y hora_hasta (hora de inicio).
 - Medianoche y madrugada: 00:00 de una fecha es el comienzo de ese día. «Mañana a la noche tarde,
@@ -55,6 +56,9 @@ todos los demás deportes de ATC (tenis, fútbol, squash, básquet, vóley, pick
 - Deportes (parámetro `deporte`): {", ".join(d.nombre for d in CATALOGO)}. «Fútbol» y «Básquet»
   buscan en todos sus tipos; si el usuario dice «fútbol 5» o «básquet 3vs3», pasá el tipo.
   Ver `listar_deportes`.
+- Pádel single (1 contra 1): pasá deporte="padel single". Busca en los dos lugares donde los clubes lo
+  cargan: el deporte «Pádel single» y las canchas de «Pádel» que dicen single en el nombre. Si el
+  usuario pide pádel común, los turnos con `deporte` «Pádel single» son canchas para 2: aclaralo.
 - Si no se indica duración, se usa la habitual del deporte (pádel 90 min, tenis y fútbol 60…).
   La duración cambia disponibilidad y precio: un club puede ofrecer 60 y 120 min a una hora y no
   90; si no hay resultados, probá duracion_min=null (cualquier duración). Precios en ARS por turno
@@ -145,8 +149,8 @@ def buscar_turnos(
         duracion_min: minutos (60, 90, 120...); "auto" (por defecto) = la habitual del deporte;
             None = cualquier duración.
         tipo_cancha: "cubierta", "descubierta" o "indistinto".
-        radio_km: radio alrededor de la localidad (máx. 20). Si se pasa con una zona
-            predefinida, se usa su primer centro.
+        radio_km: solo clubes a esa distancia de la localidad (máx. 20). Sin indicarlo: 5 km más los
+            clubes que declaran esa localidad. Con una zona predefinida se usa su primer centro.
         deporte: "padel" (por defecto), "tenis", "futbol", "futbol 5", "squash", "basquet",
             "voley", "pickleball"... (ver listar_deportes).
         max_resultados: tope de turnos devueltos, 1 a 300 (el resumen cuenta todos).
@@ -217,7 +221,7 @@ def disponibilidad_club(
                     + (f"{len(ts)} turnos libres." if ts else "sin turnos libres con esos filtros.")),
         "club": {"id": club.id, "nombre": club.nombre, "direccion": club.direccion,
                  "localidad": club.localidad, "telefono": club.telefono,
-                 "link": club.link(f, sport_id=None if dep.es_categoria else dep.id)},
+                 "link": club.link(f, sport_id=dep.id_link)},
         "fecha": f.isoformat(),
         "turnos": [{k: v for k, v in t.a_dict().items()
                     if k in ("deporte", "cancha", "tipo", "hora_inicio", "duracion_min", "precio", "moneda", "superficie")}
@@ -247,10 +251,12 @@ def buscar_clubes(zona: str = "GBA Oeste", radio_km: float | None = None,
     if nombre:
         n = normalizar_texto(nombre)
         clubes = [c for c in clubes if n in normalizar_texto(c.nombre)]
-    sport_id = None if dep.es_categoria else dep.id
     out = {"cantidad": len(clubes),
            "clubes": [{"id": c.id, "nombre": c.nombre, "direccion": c.direccion,
-                       "localidad": c.localidad, "link": c.link(sport_id=sport_id)} for c in clubes]}
+                       "localidad": c.localidad, "link": c.link(sport_id=dep.id_link)} for c in clubes]}
+    if dep.id == PADEL_SINGLE:
+        out["nota"] = ("Clubes con alguna cancha single libre mañana en los horarios revisados; uno que la "
+                       "tenga toda ocupada puede no aparecer.")
     if errores:
         out["aviso"] = "Lista incompleta: algunas consultas a ATC fallaron."
         out["errores"] = errores

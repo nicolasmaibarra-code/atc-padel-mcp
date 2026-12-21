@@ -100,10 +100,14 @@ claude mcp add atc-padel -- uvx --from git+https://github.com/nicolasmaibarra-co
 
 Deportes: todos los de ATC (31): pádel (por defecto), pádel single, tenis, squash, pickleball, beach tenis, padbol, ping pong, frontón, fútbol (4 a 11, o «fútbol» para todos los tipos), fútgolf, futvóley, básquet (3vs3, 5vs5), vóley, beach volley, hockey, handball, golf virtual, natación, surf y patinaje. Si no se indica duración se usa la habitual del deporte (pádel 90 min, tenis y fútbol 60).
 
+«Pádel single» busca también en las canchas cargadas como «Pádel» que dicen single o 1vs1 en el nombre, que es
+lo que hace la mayoría de los clubes.
+
 Fechas: «hoy», «mañana», «sábado», AAAA-MM-DD o DD/MM.
 
 `zona` acepta `GBA Oeste`, `GBA Norte`, `GBA Sur`, `CABA` (o «zona oeste», «capital»…) o cualquier
-localidad o barrio («Castelar», «Palermo»), que se busca en un radio (`radio_km`, 5 km por defecto).
+localidad o barrio («Castelar», «Palermo»), que toma los clubes a menos de 5 km más los que
+declaran esa localidad (o solo por distancia, con `radio_km`).
 
 Ejemplos de pedidos:
 

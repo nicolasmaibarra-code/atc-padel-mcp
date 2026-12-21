@@ -34,7 +34,16 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from .deportes import CATALOGO, Deporte, listar_deportes, nombre_deporte, resolver_deporte
+from .deportes import (
+    CATALOGO,
+    PADEL,
+    PADEL_SINGLE,
+    Deporte,
+    es_cancha_single,
+    listar_deportes,
+    nombre_deporte,
+    resolver_deporte,
+)
 from .zonas import RADIO_BUSCADOR_KM, ZONAS
 
 __all__ = [
@@ -438,16 +447,17 @@ class Zona:
     nombre: str
     centros: dict[str, str]
     localidades: set[str] = field(default_factory=set)
-    #: si se define, filtra por distancia al primer centro en vez de por localidad
+    #: si se define, filtra por distancia al primer centro (y suma los clubes de ``localidades``, si hay)
     radio_km: float | None = None
     centro_latlng: tuple[float, float] | None = None
 
     def contiene(self, club: Club) -> bool:
-        if self.radio_km is not None:
+        en_localidad = normalizar_texto(club.localidad) in self.localidades
+        if self.radio_km is not None and not en_localidad:
             if self.centro_latlng is None or club.lat is None or club.lng is None:
                 return False
             return _distancia_km(*self.centro_latlng, club.lat, club.lng) <= self.radio_km
-        return normalizar_texto(club.localidad) in self.localidades
+        return en_localidad
 
 
 @dataclass
@@ -491,7 +501,10 @@ class ResultadoBusqueda:
         if not self.turnos:
             verbo = "se consultó" if n_cl == 1 else "se consultaron"
             ninguno = "no tiene" if n_cl == 1 else "ninguno tiene"
-            msg = f"{verbo} {clubes} de {dep} y {ninguno} turnos libres con esos filtros."
+            de = ("de Pádel (los clubes suelen cargar ahí la cancha single)"
+                  if dep == nombre_deporte(PADEL_SINGLE) else f"de {dep}")
+            que = "turnos de single libres" if dep == nombre_deporte(PADEL_SINGLE) else "turnos libres"
+            msg = f"{verbo} {clubes} {de} y {ninguno} {que} con esos filtros."
             sugerencias = []
             if p["duracion_min"] != "cualquiera":
                 sugerencias.append("con cualquier duración (los clubes ofrecen distintas)")
@@ -541,7 +554,9 @@ def resolver_zona(zona: str | Zona, client: ATCClient | None = None,
     Si ``zona`` es una zona predefinida (o un alias: "oeste", "zona norte", "capital"...)
     se usa su lista de localidades. Si no, se interpreta como una localidad
     ("Castelar", "Palermo"...): se resuelve con el autocompletado de ATC y se
-    filtra por distancia (``radio_km``, 5 km por defecto).
+    filtra por distancia. Sin ``radio_km`` entran los clubes a menos de 5 km y también los que
+    declaran esa localidad: en una ciudad grande muchos quedan más lejos del centro (en Córdoba, 22 de
+    35). Con ``radio_km`` vale solo la distancia.
     """
     if isinstance(zona, Zona):
         return zona
@@ -567,9 +582,11 @@ def resolver_zona(zona: str | Zona, client: ATCClient | None = None,
     if not sugerencias:
         raise ValueError(f"no se encontró la zona o localidad {zona!r}. Zonas: {', '.join(ZONAS)}")
     s = _elegir_sugerencia(sugerencias, clave)
+    nombre_loc = s.get("main_text") or zona
+    localidades = {normalizar_texto(nombre_loc)} if radio is None else set()
     radio = radio if radio is not None else 5.0
     lat, lng = _geohash_a_latlng(s["geohash_9"])
-    return Zona(s.get("description") or zona, {s.get("main_text") or zona: s["geohash_9"]},
+    return Zona(s.get("description") or zona, {nombre_loc: s["geohash_9"]}, localidades,
                 radio_km=radio, centro_latlng=(lat, lng))
 
 
@@ -700,8 +717,16 @@ def obtener_clubes_por_zona(zona: str | Zona, fecha: Any = None, deporte: str | 
     z = resolver_zona(zona, client, radio_km)
     errores = [] if errores is None else errores
     dep = resolver_deporte(deporte)
-    _chequear_consultas(len(dep.ids_api) * len(z.centros), dep)
-    crudos = _consultar_zona(client, z, parsear_fecha(fecha), [12 * 60], dep.ids_api, errores, vence)
+    f, horas = parsear_fecha(fecha), [12 * 60]
+    if dep.id == PADEL_SINGLE:
+        # La API solo lista las canchas con algún turno libre en la ventana, y acá hace falta ver sus
+        # nombres: se miran varias horas, y desde mañana (las de hoy pueden haber pasado).
+        f, horas = max(f, hoy() + timedelta(days=1)), [10 * 60, 15 * 60, 20 * 60 + 30]
+    _chequear_consultas(len(dep.ids_api) * len(z.centros) * len(horas), dep)
+    crudos = _consultar_zona(client, z, f, horas, dep.ids_api, errores, vence)
+    if dep.id == PADEL_SINGLE:
+        crudos = {k: c for k, c in crudos.items()
+                  if any(dep.id_de_cancha(x) for x in (c.get("courts") or {}).values())}
     if errores and not crudos:
         raise ATCError(_SIN_CONEXION + " Detalle: " + errores[0])
     return _separar_por_zona(crudos, z)
@@ -740,29 +765,23 @@ def _turno(club: Club, cancha: dict, slot: dict, sport_id: int) -> Turno | None:
         link=club.link(dt.date(), hora, sport_id),
         club_id=club.id, cancha_id=str(cancha.get("id") or slot.get("court_id") or ""),
         superficie=cancha.get("surface_type"), iluminacion=cancha.get("has_lighting"),
-        deporte=nombre_deporte(sport_id),
+        # una single cargada como «Pádel» se etiqueta igual como single, también al buscar pádel
+        deporte=nombre_deporte(PADEL_SINGLE if sport_id == PADEL and es_cancha_single(cancha.get("name"))
+                               else sport_id),
     )
 
 
-def _deporte_de_cancha(cancha: dict, sport_ids: Iterable[int]) -> int | None:
-    """El primero de ``sport_ids`` que se juega en la cancha (None si ninguno)."""
-    de_cancha = {str(x) for x in cancha.get("sport_ids") or []}
-    return next((i for i in sport_ids if str(i) in de_cancha), None)
-
-
-def _turnos_de_busqueda(c: dict, sport_ids: Iterable[int]) -> list[Turno]:
-    sport_ids = tuple(sport_ids)
+def _turnos_de_busqueda(c: dict, dep: Deporte) -> list[Turno]:
     club = Club.desde_api(c)
     canchas = c.get("courts") or {}
     out = []
     for s in c.get("available_slots") or []:
         cancha = canchas.get(str(s.get("court_id"))) or {"id": s.get("court_id")}
-        if cancha.get("sport_ids"):
-            sid = _deporte_de_cancha(cancha, sport_ids)
-            if sid is None:
+        sid = dep.id_de_cancha(cancha)
+        if sid is None:
+            if cancha.get("sport_ids") or dep.id == PADEL_SINGLE:
                 continue
-        else:
-            sid = sport_ids[0]
+            sid = dep.ids_api[0]  # la API no dijo el deporte de la cancha: vale el que se pidió
         t = _turno(club, cancha, s, sid)
         if t:
             out.append(t)
@@ -774,13 +793,13 @@ def obtener_disponibilidad_club(club: str | int | Club, fecha: Any = None,
                                 client: ATCClient | None = None) -> tuple[Club, list[Turno]]:
     """Todos los turnos libres del día para un club (por id numérico)."""
     client = client or ATCClient()
-    sport_ids = resolver_deporte(deporte).ids_api
+    dep = resolver_deporte(deporte)
     cid = club.id if isinstance(club, Club) else str(club)
     datos = client.disponibilidad(cid, parsear_fecha(fecha))
     info = Club.desde_api(datos)
     out = []
     for cancha in datos.get("available_courts") or []:
-        sid = _deporte_de_cancha(cancha, sport_ids)
+        sid = dep.id_de_cancha(cancha)
         if sid is None:
             continue
         for s in cancha.get("available_slots") or []:
@@ -903,7 +922,7 @@ def buscar_turnos(zona: str | Zona = "GBA Oeste", fecha: Any = None, hora_desde:
         ids = {c.id for c in clubes}
         for cid, c in crudos.items():
             if cid in ids:
-                turnos.extend(_turnos_de_busqueda(c, dep.ids_api))
+                turnos.extend(_turnos_de_busqueda(c, dep))
 
     turnos = filtrar_turnos(turnos, f, desde, hasta, duracion_min, tipo)
     params = {"zona": z.nombre, "fecha": f.isoformat(), "hora_desde": formatear_hora(desde),

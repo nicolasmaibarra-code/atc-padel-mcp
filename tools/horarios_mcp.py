@@ -33,7 +33,7 @@ from atc_padel.deportes import resolver_deporte
 
 LENTO_S = 45  # más que esto se considera falla (Claude Desktop corta cerca de los 60 s)
 
-DEPORTES = ["padel", "tenis", "futbol 5", "futbol", "squash", "basquet", "pickleball", "voley"]
+DEPORTES = ["padel", "padel single", "tenis", "futbol 5", "futbol", "squash", "basquet", "pickleball", "voley"]
 
 # (descripción, hora_desde, hora_hasta, duracion_min); "omitir" = no se manda el parámetro
 HORARIOS: list[tuple[str, object, object, object]] = [
@@ -91,6 +91,8 @@ def _verificar(sc: dict, deporte: str) -> list[str]:
     desde, hasta = _min(p["hora_desde"]), _min(p["hora_hasta"])
     dep = resolver_deporte(deporte)
     validos = {normalizar_texto(resolver_deporte(i).nombre) for i in dep.ids_api}
+    if dep.nombre == "Pádel":
+        validos.add("padel single")  # canchas de pádel que dicen single en el nombre
     for t in sc.get("turnos", []):
         if t["fecha"] != p["fecha"]:
             problemas.append(f"fecha {t['fecha']} != {p['fecha']}")

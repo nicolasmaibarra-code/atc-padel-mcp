@@ -80,7 +80,7 @@ contra `/availability/sportclubs` en AMBA, Córdoba y Mar del Plata.
 | Id | Deporte | Duración habitual (min) |
 |---|---|---|
 | 7 | Pádel | 90 |
-| 28 | Pádel single | 90 |
+| 28 | Pádel single (ver nota) | 90 |
 | 8 | Tenis | 60 |
 | 9 | Squash | 60 |
 | 25 | Pickleball | 90 |
@@ -102,3 +102,8 @@ contra `/availability/sportclubs` en AMBA, Córdoba y Mar del Plata.
 | 20 | Natación | 60 |
 | 18 | Surf | 60 |
 | 34 | Patinaje | 60 |
+
+**Pádel single.** La mayoría de los clubes no usa el id 28: carga la cancha como pádel (7) y pone
+«single», «singles» o «1vs1» en el nombre (9 de las 11 canchas encontradas el 21/12/2026 en AMBA,
+Córdoba, La Plata y Mendoza). Por eso se consultan los dos ids y del 7 se toman las canchas cuyo nombre
+lo dice. Como 4 de las 11 se alquilan solo por 60 min, sin indicar duración se busca cualquiera.

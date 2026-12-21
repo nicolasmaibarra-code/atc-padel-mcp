@@ -122,6 +122,54 @@ def test_deportes(deporte, sid):
     assert core._sport_id(deporte) == sid
 
 
+@pytest.mark.parametrize("nombre,es", [
+    ("C4 (Singles 1vs1)", True), ("Cancha 2 (Singles: 1 v 1)", True), ("Cancha 3 Padel Single", True),
+    ("CANCHA SINGLE", True), ("Cancha Individual", True), ("Cancha 1", False), ("Cancha 11", False),
+    ("Cancha 1 x 120", False), ("Cancha 1 Padel", False), (None, False),
+])
+def test_es_cancha_single(nombre, es):
+    assert core.es_cancha_single(nombre) is es
+
+
+class ClienteSingle(FakeClient):
+    """Un club con una cancha común y una single cargada como pádel; otro con el deporte 28."""
+
+    def get(self, path, params=None):
+        def club(cid, canchas):
+            base = self.busqueda["sportclubs"][0]
+            return {**base, "id": cid, "name": f"Club {cid}",
+                    "courts": {k: {"id": k, "name": n, "is_roofed": True, "sport_ids": sp}
+                               for k, n, sp in canchas},
+                    "available_slots": [{"court_id": k, "start": "2026-12-18T19:00-03:00", "duration": 60}
+                                        for k, _, _ in canchas]}
+
+        a = club("1", [("10", "Cancha 1", ["7"]), ("11", "Cancha 2 (Singles 1vs1)", ["7"])])
+        b = club("2", [("20", "La chica", ["28"])])
+        c = club("3", [("30", "Cancha 1", ["7"])])
+        if path.startswith("availability/sportclubs/"):
+            return {**a, "available_courts": [{**x, "available_slots": [
+                s for s in a["available_slots"] if s["court_id"] == k]} for k, x in a["courts"].items()]}
+        return {"sportclubs": [a, c] if params["sport_id"] == 7 else [b] if params["sport_id"] == 28 else []}
+
+
+def test_padel_single_busca_en_los_dos_deportes():
+    r = buscar_turnos("GBA Oeste", FECHA, "19", deporte="padel single", client=ClienteSingle())
+    assert {t.cancha for t in r.turnos} == {"Cancha 2 (Singles 1vs1)", "La chica"}
+    assert {t.deporte for t in r.turnos} == {"Pádel single"}
+    links = {t.cancha: t.link for t in r.turnos}
+    assert "tipoDeporte=7" in links["Cancha 2 (Singles 1vs1)"] and "tipoDeporte=28" in links["La chica"]
+    clubes, _ = core.obtener_clubes_por_zona("GBA Oeste", None, "padel single", ClienteSingle())
+    assert {c.id for c in clubes} == {"1", "2"}
+    _, ts = obtener_disponibilidad_club("1", FECHA, "padel single", ClienteSingle())
+    assert [t.cancha for t in ts] == ["Cancha 2 (Singles 1vs1)"]
+
+
+def test_padel_comun_etiqueta_las_single():
+    r = buscar_turnos("GBA Oeste", FECHA, "19", None, None, client=ClienteSingle())
+    assert {(t.cancha, t.deporte) for t in r.turnos} == {
+        ("Cancha 1", "Pádel"), ("Cancha 2 (Singles 1vs1)", "Pádel single")}
+
+
 def test_catalogo_completo_y_sin_duplicados():
     ids = [d.id for d in core.CATALOGO]
     assert len(ids) == len(set(ids)) == 31
@@ -311,6 +359,17 @@ def test_api_caida_da_error_claro_y_corta_rapido():
     with pytest.raises(core.ATCError, match="No se pudo consultar ATC"):
         buscar_turnos("GBA Oeste", FECHA, "0", "24", None, client=c)
     assert c.llamadas == 1, "tiene que cortar después de la primera consulta fallida"
+
+
+def test_localidad_incluye_a_los_que_la_declaran_aunque_esten_lejos():
+    def club(loc, lat):
+        return core.Club("1", "x", "x", "x", loc, lat, -58.62)
+
+    lejos = -34.653 - 0.1  # ~11 km al sur del centro
+    z = resolver_zona("Morón", FakeClient())
+    assert z.contiene(club("moron", lejos)) and z.contiene(club("Otra", -34.66))
+    assert not z.contiene(club("Otra", lejos))
+    assert not resolver_zona("Morón", FakeClient(), radio_km=5).contiene(club("Morón", lejos))
 
 
 def test_localidad_por_radio():

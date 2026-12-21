@@ -22,7 +22,7 @@ def _codigo_embebido() -> str:
     for nombre in ("zonas.py", "deportes.py", "core.py"):
         txt = (SRC / nombre).read_text(encoding="utf-8")
         txt = re.sub(r"^from __future__ import annotations\n", "", txt, flags=re.MULTILINE)
-        txt = re.sub(r"^from \.\w+ import .*\n", "", txt, flags=re.MULTILINE)
+        txt = re.sub(r"^from \.\w+ import (?:\([^)]*\)|.*)\n", "", txt, flags=re.MULTILINE)
         partes.append(f"# {'=' * 70}\n# {nombre}\n# {'=' * 70}\n{txt}")
     cabecera = (
         "# @title Código (generado desde src/atc_padel; no hace falta tocarlo)\n"
@@ -60,8 +60,8 @@ PARAMS = """
 DEPORTE = "Pádel"  # @param ["Pádel", "Tenis", "Fútbol", "Fútbol 5", "Fútbol 7", "Squash", "Pickleball", "Básquet", "Vóley", "Hockey", "Ping pong", "Pádel single"] {allow-input: true}
 # Zona predefinida, o escribí una localidad o barrio (p. ej. "Castelar", "Palermo")
 ZONA = "GBA Oeste"  # @param ["GBA Oeste", "GBA Norte", "GBA Sur", "CABA"] {allow-input: true}
-# Solo si ZONA es una localidad: radio de búsqueda alrededor de ella
-RADIO_KM = 5  # @param {type:"slider", min:1, max:20, step:1}
+# Solo si ZONA es una localidad: distancia máxima en km (0 = 5 km más los clubes que declaran esa localidad)
+RADIO_KM = 0  # @param {type:"slider", min:0, max:20, step:1}
 # "hoy", "mañana", AAAA-MM-DD o DD/MM/AAAA
 FECHA = "mañana"  # @param {type:"string"}
 # Hora de inicio: "19:00", "19", "19hs", "7pm"...
@@ -93,7 +93,7 @@ Para consultar disponibilidad no hace falta login, token ni cookies: alcanza con
 | Filtro | Cómo se aplica |
 |---|---|
 | Deporte | `sport_id` (pádel = 7, tenis = 8...; catálogo en `deportes.py`). «Fútbol» y «Básquet» son categorías: se consulta cada tipo (fútbol 4 a 11, básquet 3vs3 y 5vs5). Se descartan canchas de otros deportes del mismo club. |
-| Zona | ATC no tiene un catálogo de zonas: busca por punto + radio. Cada zona predefinida tiene varios **centros** (geohash) y una **lista de localidades**; un club entra si su localidad (`location.zone.name`) está en la lista. Si escribís una localidad, se resuelve con `/zones/suggestions` y se filtra por distancia (`RADIO_KM`). Los clubes con localidades que no figuran en ninguna zona se informan al final para poder agregarlas. |
+| Zona | ATC no tiene un catálogo de zonas: busca por punto + radio. Cada zona predefinida tiene varios **centros** (geohash) y una **lista de localidades**; un club entra si su localidad (`location.zone.name`) está en la lista. Si escribís una localidad, se resuelve con `/zones/suggestions` y entran los clubes a menos de 5 km más los que declaran esa localidad, o solo por distancia si se fija `RADIO_KM`. Los clubes con localidades que no figuran en ninguna zona se informan al final para poder agregarlas. |
 | Fecha y horario | La fecha va en `date_time`. Como la ventana es de ±90 min, un rango largo se cubre con varias consultas. Se filtra por **hora de inicio** dentro de [desde, hasta]. |
 | Cubierta | Es un atributo **de cada cancha** (`is_roofed`), no del club: un club puede tener canchas de los dos tipos. |
 | Duración | La API devuelve cada turno con su duración (30, 60, 90 o 120 min) y su precio. **La duración cambia el precio y la disponibilidad**: a la misma hora un club puede ofrecer 60 y 120 min y no 90. El filtro es por duración exacta. |
@@ -122,7 +122,7 @@ try:
         tipo_cancha=TIPO_CANCHA,
         deporte=DEPORTE,
         modo=MODO,
-        radio_km=None if _es_predefinida else RADIO_KM,
+        radio_km=None if _es_predefinida or not RADIO_KM else RADIO_KM,
         client=cliente,
     )
 except (ValueError, ATCError) as e:  # parámetro inválido o ATC sin responder: mensaje sin traceback
