@@ -362,3 +362,47 @@ def test_madrugada_avisa_la_noche_anterior():
     assert "madrugada que sigue a la noche del 2026-12-17" in r.mensaje()
     r2 = buscar_turnos("GBA Oeste", FECHA, "19", client=FakeClient())
     assert "madrugada" not in r2.mensaje()
+
+
+class _Resp:
+    status_code = 200
+
+    def __init__(self, n):
+        self.content = json.dumps({"x": "a" * n}).encode()
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return json.loads(self.content)
+
+
+class _Sesion:
+    def __init__(self, n=10):
+        self.headers, self.pedidos, self.n = {}, 0, n
+
+    def get(self, url, params=None, timeout=None):
+        self.pedidos += 1
+        return _Resp(self.n)
+
+
+def test_cache_reusa_vence_y_respeta_el_tope(monkeypatch):
+    reloj = [1000.0]
+    monkeypatch.setattr(core.time, "monotonic", lambda: reloj[0])
+    ses = _Sesion()
+    c = ATCClient(delay=0, cache_ttl=120, session=ses)
+    c.get("a")
+    c.get("a")
+    assert ses.pedidos == 1  # segunda vez sale de la caché
+    reloj[0] += 121
+    c.get("a")
+    assert ses.pedidos == 2  # vencida: se vuelve a pedir
+    # tope: con un máximo diminuto, solo entra lo último
+    ses2 = _Sesion(n=50_000)
+    c2 = ATCClient(delay=0, cache_ttl=120, session=ses2, cache_max_mb=0.0005)
+    for k in "abc":
+        c2.get(k)
+    assert c2._cache_bytes <= c2._cache_max
+    reloj[0] += 500
+    c.get("z")
+    assert list(c._cache) == [("z", ())]  # lo vencido se purgó

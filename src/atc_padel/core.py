@@ -16,6 +16,7 @@ Endpoints usados (ver ``docs/api.md``):
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import os
@@ -23,6 +24,8 @@ import re
 import threading
 import time
 import unicodedata
+import zlib
+from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
@@ -239,11 +242,15 @@ class ATCClient:
 
     ``delay``: segundos mínimos entre dos requests (por defecto 0,5 s).
     ``cache_ttl``: segundos que se reutiliza una respuesta idéntica (0 = sin caché).
+    ``cache_max_mb``: tope de la caché. Guarda el JSON comprimido (no los objetos de Python, que
+    ocupan de 5 a 10 veces más), borra lo vencido y, si se pasa del tope, lo más viejo. Importa en
+    el servidor HTTP, que corre días seguidos con 512 MB.
     """
 
     def __init__(self, delay: float = 0.5, timeout: float = 20.0, reintentos: int = 2,
                  cache_ttl: float = 120.0, user_agent: str = USER_AGENT,
-                 session: requests.Session | None = None, api_base: str = API_BASE):
+                 session: requests.Session | None = None, api_base: str = API_BASE,
+                 cache_max_mb: float = 32.0):
         self.delay = delay
         self.timeout = timeout
         self.reintentos = reintentos
@@ -259,15 +266,56 @@ class ATCClient:
         })
         self._lock = threading.Lock()
         self._ultimo = 0.0
-        self._cache: dict[tuple, tuple[float, Any]] = {}
+        self._cache: OrderedDict[tuple, tuple[float, bytes]] = OrderedDict()
+        self._cache_bytes = 0
+        self._cache_max = int(cache_max_mb * 1024 * 1024)
+        self._cache_lock = threading.Lock()
         self.llamadas = 0
+
+    def _cache_leer(self, clave: tuple) -> Any | None:
+        if not self.cache_ttl:
+            return None
+        with self._cache_lock:
+            self._cache_purgar()
+            entrada = self._cache.get(clave)
+            if entrada is None or time.monotonic() - entrada[0] >= self.cache_ttl:
+                return None
+            comprimido = entrada[1]
+        return json.loads(zlib.decompress(comprimido))
+
+    def _cache_guardar(self, clave: tuple, crudo: bytes) -> None:
+        if not self.cache_ttl:
+            return
+        comprimido = zlib.compress(crudo, 1)
+        if len(comprimido) > self._cache_max:
+            return
+        with self._cache_lock:
+            viejo = self._cache.pop(clave, None)
+            if viejo:
+                self._cache_bytes -= len(viejo[1])
+            self._cache[clave] = (time.monotonic(), comprimido)
+            self._cache_bytes += len(comprimido)
+            self._cache_purgar()
+            while self._cache_bytes > self._cache_max and self._cache:
+                _, (_, b) = self._cache.popitem(last=False)
+                self._cache_bytes -= len(b)
+
+    def _cache_purgar(self) -> None:
+        """Borra lo vencido (con el lock tomado). El orden de inserción es el de antigüedad."""
+        ahora = time.monotonic()
+        while self._cache:
+            clave, (t, b) = next(iter(self._cache.items()))
+            if ahora - t < self.cache_ttl:
+                break
+            del self._cache[clave]
+            self._cache_bytes -= len(b)
 
     def get(self, path: str, params: dict | None = None) -> Any:
         params = {k: v for k, v in (params or {}).items() if v is not None}
         clave = (path, tuple(sorted(params.items())))
-        ahora = time.monotonic()
-        if self.cache_ttl and clave in self._cache and ahora - self._cache[clave][0] < self.cache_ttl:
-            return self._cache[clave][1]
+        en_cache = self._cache_leer(clave)
+        if en_cache is not None:
+            return en_cache
         url = f"{self.api_base}/{path.lstrip('/')}"
         ultimo_error: Exception | None = None
         for intento in range(self.reintentos + 1):
@@ -285,8 +333,7 @@ class ATCClient:
                     raise requests.HTTPError(f"HTTP {r.status_code}", response=r)
                 r.raise_for_status()
                 datos = r.json()
-                if self.cache_ttl:
-                    self._cache[clave] = (time.monotonic(), datos)
+                self._cache_guardar(clave, r.content)
                 return datos
             except ATCError:
                 raise

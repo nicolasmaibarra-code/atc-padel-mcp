@@ -18,3 +18,6 @@ services:
         generateValue: true
       - key: ATC_MAX_POR_MINUTO
         value: "60"
+      # Menos arenas de memoria de glibc: con varios hilos, Python fragmenta y no devuelve memoria.
+      - key: MALLOC_ARENA_MAX
+        value: "2"

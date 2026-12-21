@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
@@ -63,7 +64,10 @@ mcp = MCPServer(
 
 # Timeout y reintentos acotados: si ATC no responde, el error tiene que llegar antes de que el
 # cliente MCP corte la llamada.
-_client = ATCClient(delay=0.4, cache_ttl=120, timeout=15, reintentos=1)
+_client = ATCClient(delay=0.4, cache_ttl=120, timeout=15, reintentos=1, cache_max_mb=32)
+# Como mucho dos búsquedas a la vez: cada una puede armar decenas de MB de respuestas de ATC y en la
+# nube hay 512 MB. Las demás esperan su turno (las llamadas a ATC ya son secuenciales igual).
+_PESADAS = threading.BoundedSemaphore(2)
 _HORA = str | int | float | None
 _LECTURA = ToolAnnotations(readOnlyHint=True, openWorldHint=True, idempotentHint=True)
 
@@ -122,9 +126,10 @@ def buscar_turnos(
     """
     max_resultados = max(1, min(int(max_resultados), 300))
     try:
-        r = _buscar_turnos(zona=zona, fecha=fecha, hora_desde=hora_desde, hora_hasta=hora_hasta,
-                           duracion_min=duracion_min, tipo_cancha=tipo_cancha, deporte=deporte,
-                           radio_km=radio_km, client=_client)
+        with _PESADAS:
+            r = _buscar_turnos(zona=zona, fecha=fecha, hora_desde=hora_desde, hora_hasta=hora_hasta,
+                               duracion_min=duracion_min, tipo_cancha=tipo_cancha, deporte=deporte,
+                               radio_km=radio_km, client=_client)
     except Exception as e:  # noqa: BLE001
         return _err(e)
     turnos = [
@@ -168,7 +173,8 @@ def disponibilidad_club(
     """
     try:
         f = parsear_fecha(fecha)
-        club, ts = obtener_disponibilidad_club(club_id, f, deporte, _client)
+        with _PESADAS:
+            club, ts = obtener_disponibilidad_club(club_id, f, deporte, _client)
         desde = normalizar_hora(hora_desde) if hora_desde else 0
         hasta = normalizar_hora(hora_hasta) if hora_hasta else 24 * 60
         ts = filtrar_turnos(ts, f, desde, hasta, _normalizar_duracion(duracion_min), tipo_cancha)
@@ -198,7 +204,8 @@ def buscar_clubes(zona: str = "GBA Oeste", radio_km: float | None = None,
         deporte: igual que en buscar_turnos.
     """
     try:
-        clubes, _ = obtener_clubes_por_zona(zona, None, deporte, _client, radio_km)
+        with _PESADAS:
+            clubes, _ = obtener_clubes_por_zona(zona, None, deporte, _client, radio_km)
     except Exception as e:  # noqa: BLE001
         return _err(e)
     if nombre:
